@@ -842,21 +842,21 @@ See `docs/sprints/` for detailed sprint planning.
 |---|---|---|
 | 0 Foundations | Done | Scaffold, SSO, health, metrics. The local RBAC tables were never used and are retired in 0b |
 | 0b Hardening (new) | In progress | Local RBAC per the shared-docs trinity pattern and SSO guide (JIT, `auth/me`, codes on every route), shared lib bumps, embedded migrations, transactional outbox, query fixes |
-| 1 Tenders | Built 2026-11-17 | CRUD, committees, evaluations, meetings, metrics, plus sections with review, submissions, the scored go/no-go decision, status moves, the outcome, stored documents, search and sort, `project.tender.*` events. Open: notifications consumers, system-sent email, meeting platforms (sprint 9) |
+| 1 Tenders | Built 2026-11-17 | CRUD, committees, evaluations, meetings, metrics, plus sections with review, submissions, the scored go/no-go decision, status moves, the outcome, stored documents, search and sort, `project.tender.*` events, and since 2026-11-17 the person-addressed tender notices by email and WhatsApp. Open: system-sent email, meeting platforms (sprint 9) |
 | 2 Tender to project | Conversion built 2026-11-17 | A won tender becomes one project (idempotent): client, contract value, dates, committee team, linked documents, optional template, draft treasury budget after commit with retry. Open: charter and stakeholder register |
 | 3 Planning | Partial | Projects, WBS codes, subtasks, typed dependencies, Gantt data, milestones. Open: real Gantt chart, baselines, critical path |
 | 4 Collaboration | Partial | Members and comments. The activity feed had routes but nothing wrote to it until 0b. Open: mentions, attachments, live updates |
 | 5 Time and budget | Budget done, time open | Budgets live in treasury (S2S), EVM and portfolio done. Time tracking moves to sprint 13 |
 | 6 Resources | Partial | Utilisation from ERP timesheet hours. Open: workload planner (sprint 16) |
-| 7 Governance and reporting | Partial | EVM, portfolio, summary, metrics, trend. Open: risk register, change requests, status reports |
+| 7 Governance and reporting | Built 2026-11-17 | EVM, portfolio, summary, metrics, trend; status reports (RAG, auto-filled, publish, PDF through the shared reports module, shared with clients), weekly email and WhatsApp digest, governance roles, RACI matrix and decision log. Risks and change requests are sprint 16. Open: activity reports and signing sheets, Excel export |
 | 8 Superset | Deferred | Kept deferred until the service has paying tenants |
 | 9 External integrations | Planned | Needs Google and Microsoft OAuth credentials first |
-| 10 AI | Planned | Prepaid AI credits only |
+| 10 AI | Assistant built 2026-11-17 | Prepaid AI credits only (subscriptions-api `ai_credits`, platform owner free), models through marketflow-ai. Drafts only: task breakdown from a brief, status summary for the report editor, risk suggestions, effort estimates, smart search; usage log. Open: pgvector semantic search, tender recommendations, predictive alerts |
 | 11 Polish | Partial | 23 test files exist. Open: coverage on new code, file splits, security review |
 | QA and acceptance (built outside the old plan) | Done | Templates, criteria, sessions, invites, results, defects to ticketing, PDF report. See `docs/api.md` |
 | 12 Work management core (new) | Done 2026-11-16 | Task drawer, mentions, attachments, multiple assignees, drag and drop board, calendar, Gantt chart, My Work, live updates |
 | 13 Time tracking (new) | Done 2026-11-17 | Timer and timesheets posted to ERP, tenant people search, idempotent timer stop |
-| 14 Client portal (new) | Done 2026-11-17 | Clients sign in through auth-api (verified email only), see progress, approve milestones, shared tasks and files, client thread |
+| 14 Client portal (new) | Done 2026-11-17 | Clients sign in through auth-api (verified email only), see progress, approve milestones, shared tasks and files, client thread, shared status reports (HTML and PDF) with their notice |
 | 15 Billing and profitability (new) | Built 2026-11-17 | Milestone, time and retainer draft invoices in treasury (idempotent, void safe), labour cost in margins, margin by client, portal invoices. Open: retainer overage and monthly usage |
 | 16 Planning depth (new) | API built 2026-11-17 | Workload against capacity, baselines and slips, risk register and heat map, change requests (local sign-off, date shifts, budget to treasury), templates with three system ones, recurring tasks, status rules and automations. Open: ERP capacity read, UI |
 | 17 Access management (new) | Built 2026-11-17 | Team page with invites through auth-api, custom roles with copy on write, permission editor, admin tier and grant ceiling, deactivation, audit, sign in and sign out hardening (adopting treasury and pos). Open: portal callback state check, committee picker. See `docs/sprints/sprint-17-access-management.md` |
@@ -942,10 +942,9 @@ I compared the tools people pay for. Sources are Capterra, G2 and GetApp reviews
 - GitHub
 
 ### Sprint 10: AI & Advanced Features (3 weeks)
-- pgvector setup
-- Semantic search
-- AI recommendations
-- Predictive analytics
+- AI assistant built 2026-11-17: task breakdown, status summary, risk suggestions, effort estimates
+  and smart search, as drafts, on prepaid AI credits through marketflow-ai
+- Open: pgvector setup and semantic search, AI tender recommendations, predictive analytics
 
 ### Sprint 11: Polish & Production Readiness (2 weeks)
 - Performance optimization

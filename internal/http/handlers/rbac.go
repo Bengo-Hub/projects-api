@@ -598,8 +598,8 @@ func (h *RBACHandler) CreateUser(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	for _, role := range req.Roles {
-		if adminTierRole(role) {
-			respondError(w, http.StatusBadRequest, "admin, owner and superuser roles are given in the accounts site")
+		if !inviteGlobalRole(role) {
+			respondError(w, http.StatusBadRequest, "a projects invite can give the global role staff, manager or viewer only; other roles are given in the accounts site")
 			return
 		}
 	}
@@ -649,10 +649,13 @@ func (h *RBACHandler) CreateUser(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-// adminTierRole reports a global role only an organisation admin may give, in the accounts site.
-func adminTierRole(role string) bool {
+// inviteGlobalRole is the allow-list of global roles a projects invite may send to auth-api. The
+// invite's own power is the projects role (role_code, checked by CheckGrant); a global role is
+// fleet wide, so anything beyond these plain ones (admin, owner, platform or another service's
+// admin roles) is given in the accounts site, never from here.
+func inviteGlobalRole(role string) bool {
 	switch strings.ToLower(strings.TrimSpace(role)) {
-	case "admin", "administrator", "superuser", "superusers", "super_admin", "owner", "tenant_admin", "system_admin":
+	case "staff", "manager", "viewer":
 		return true
 	}
 	return false

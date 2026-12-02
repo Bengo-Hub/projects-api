@@ -424,7 +424,10 @@ func (s *Service) SubmitSection(ctx context.Context, tenantID, tenderID, id uuid
 		if sec.ReviewerID != nil {
 			extra["reviewer_id"] = sec.ReviewerID.String()
 		}
-		return emit(ctx, tx, t, EventSectionReview, extra)
+		if err := emit(ctx, tx, t, EventSectionReview, extra); err != nil {
+			return err
+		}
+		return notifySectionReview(ctx, tx, t, sec)
 	})
 	if err != nil {
 		return Section{}, err
@@ -486,7 +489,10 @@ func (s *Service) ReviewSection(ctx context.Context, tenantID, tenderID, id uuid
 		if sec.AssigneeID != nil {
 			extra["assignee_id"] = sec.AssigneeID.String()
 		}
-		return emit(ctx, tx, t, EventSectionReviewed, extra)
+		if err := emit(ctx, tx, t, EventSectionReviewed, extra); err != nil {
+			return err
+		}
+		return notifySectionReviewed(ctx, tx, t, sec)
 	})
 	if err != nil {
 		return Section{}, err

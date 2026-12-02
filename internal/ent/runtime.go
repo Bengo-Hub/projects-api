@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/bengobox/projects-service/internal/ent/activity"
+	"github.com/bengobox/projects-service/internal/ent/aiusage"
 	"github.com/bengobox/projects-service/internal/ent/attachment"
 	"github.com/bengobox/projects-service/internal/ent/comment"
 	"github.com/bengobox/projects-service/internal/ent/documentsequence"
@@ -17,8 +18,13 @@ import (
 	"github.com/bengobox/projects-service/internal/ent/project"
 	"github.com/bengobox/projects-service/internal/ent/projectbaseline"
 	"github.com/bengobox/projects-service/internal/ent/projectchangerequest"
+	"github.com/bengobox/projects-service/internal/ent/projectdecision"
+	"github.com/bengobox/projects-service/internal/ent/projectdigestsend"
+	"github.com/bengobox/projects-service/internal/ent/projectgovernancerole"
 	"github.com/bengobox/projects-service/internal/ent/projectmember"
+	"github.com/bengobox/projects-service/internal/ent/projectracientry"
 	"github.com/bengobox/projects-service/internal/ent/projectrisk"
+	"github.com/bengobox/projects-service/internal/ent/projectstatusreport"
 	"github.com/bengobox/projects-service/internal/ent/projectsuser"
 	"github.com/bengobox/projects-service/internal/ent/projecttemplate"
 	"github.com/bengobox/projects-service/internal/ent/qacriterion"
@@ -50,6 +56,32 @@ import (
 // (default values, validators, hooks and policies) and stitches it
 // to their package variables.
 func init() {
+	aiusageFields := schema.AIUsage{}.Fields()
+	_ = aiusageFields
+	// aiusageDescCreditsCharged is the schema descriptor for credits_charged field.
+	aiusageDescCreditsCharged := aiusageFields[8].Descriptor()
+	// aiusage.DefaultCreditsCharged holds the default value on creation for the credits_charged field.
+	aiusage.DefaultCreditsCharged = aiusageDescCreditsCharged.Default.(int64)
+	// aiusageDescExempt is the schema descriptor for exempt field.
+	aiusageDescExempt := aiusageFields[9].Descriptor()
+	// aiusage.DefaultExempt holds the default value on creation for the exempt field.
+	aiusage.DefaultExempt = aiusageDescExempt.Default.(bool)
+	// aiusageDescReplayed is the schema descriptor for replayed field.
+	aiusageDescReplayed := aiusageFields[10].Descriptor()
+	// aiusage.DefaultReplayed holds the default value on creation for the replayed field.
+	aiusage.DefaultReplayed = aiusageDescReplayed.Default.(bool)
+	// aiusageDescTotalTokens is the schema descriptor for total_tokens field.
+	aiusageDescTotalTokens := aiusageFields[11].Descriptor()
+	// aiusage.DefaultTotalTokens holds the default value on creation for the total_tokens field.
+	aiusage.DefaultTotalTokens = aiusageDescTotalTokens.Default.(int)
+	// aiusageDescCreatedAt is the schema descriptor for created_at field.
+	aiusageDescCreatedAt := aiusageFields[12].Descriptor()
+	// aiusage.DefaultCreatedAt holds the default value on creation for the created_at field.
+	aiusage.DefaultCreatedAt = aiusageDescCreatedAt.Default.(func() time.Time)
+	// aiusageDescID is the schema descriptor for id field.
+	aiusageDescID := aiusageFields[0].Descriptor()
+	// aiusage.DefaultID holds the default value on creation for the id field.
+	aiusage.DefaultID = aiusageDescID.Default.(func() uuid.UUID)
 	activityFields := schema.Activity{}.Fields()
 	_ = activityFields
 	// activityDescActivityType is the schema descriptor for activity_type field.
@@ -350,6 +382,88 @@ func init() {
 	projectchangerequestDescID := projectchangerequestFields[0].Descriptor()
 	// projectchangerequest.DefaultID holds the default value on creation for the id field.
 	projectchangerequest.DefaultID = projectchangerequestDescID.Default.(func() uuid.UUID)
+	projectdecisionFields := schema.ProjectDecision{}.Fields()
+	_ = projectdecisionFields
+	// projectdecisionDescTitle is the schema descriptor for title field.
+	projectdecisionDescTitle := projectdecisionFields[4].Descriptor()
+	// projectdecision.TitleValidator is a validator for the "title" field. It is called by the builders before save.
+	projectdecision.TitleValidator = projectdecisionDescTitle.Validators[0].(func(string) error)
+	// projectdecisionDescContext is the schema descriptor for context field.
+	projectdecisionDescContext := projectdecisionFields[5].Descriptor()
+	// projectdecision.DefaultContext holds the default value on creation for the context field.
+	projectdecision.DefaultContext = projectdecisionDescContext.Default.(string)
+	// projectdecisionDescDecision is the schema descriptor for decision field.
+	projectdecisionDescDecision := projectdecisionFields[6].Descriptor()
+	// projectdecision.DefaultDecision holds the default value on creation for the decision field.
+	projectdecision.DefaultDecision = projectdecisionDescDecision.Default.(string)
+	// projectdecisionDescRationale is the schema descriptor for rationale field.
+	projectdecisionDescRationale := projectdecisionFields[7].Descriptor()
+	// projectdecision.DefaultRationale holds the default value on creation for the rationale field.
+	projectdecision.DefaultRationale = projectdecisionDescRationale.Default.(string)
+	// projectdecisionDescImpact is the schema descriptor for impact field.
+	projectdecisionDescImpact := projectdecisionFields[8].Descriptor()
+	// projectdecision.DefaultImpact holds the default value on creation for the impact field.
+	projectdecision.DefaultImpact = projectdecisionDescImpact.Default.(string)
+	// projectdecisionDescStatus is the schema descriptor for status field.
+	projectdecisionDescStatus := projectdecisionFields[9].Descriptor()
+	// projectdecision.DefaultStatus holds the default value on creation for the status field.
+	projectdecision.DefaultStatus = projectdecisionDescStatus.Default.(string)
+	// projectdecisionDescCreatedAt is the schema descriptor for created_at field.
+	projectdecisionDescCreatedAt := projectdecisionFields[15].Descriptor()
+	// projectdecision.DefaultCreatedAt holds the default value on creation for the created_at field.
+	projectdecision.DefaultCreatedAt = projectdecisionDescCreatedAt.Default.(func() time.Time)
+	// projectdecisionDescUpdatedAt is the schema descriptor for updated_at field.
+	projectdecisionDescUpdatedAt := projectdecisionFields[16].Descriptor()
+	// projectdecision.DefaultUpdatedAt holds the default value on creation for the updated_at field.
+	projectdecision.DefaultUpdatedAt = projectdecisionDescUpdatedAt.Default.(func() time.Time)
+	// projectdecision.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
+	projectdecision.UpdateDefaultUpdatedAt = projectdecisionDescUpdatedAt.UpdateDefault.(func() time.Time)
+	// projectdecisionDescID is the schema descriptor for id field.
+	projectdecisionDescID := projectdecisionFields[0].Descriptor()
+	// projectdecision.DefaultID holds the default value on creation for the id field.
+	projectdecision.DefaultID = projectdecisionDescID.Default.(func() uuid.UUID)
+	projectdigestsendFields := schema.ProjectDigestSend{}.Fields()
+	_ = projectdigestsendFields
+	// projectdigestsendDescSentAt is the schema descriptor for sent_at field.
+	projectdigestsendDescSentAt := projectdigestsendFields[4].Descriptor()
+	// projectdigestsend.DefaultSentAt holds the default value on creation for the sent_at field.
+	projectdigestsend.DefaultSentAt = projectdigestsendDescSentAt.Default.(func() time.Time)
+	// projectdigestsendDescID is the schema descriptor for id field.
+	projectdigestsendDescID := projectdigestsendFields[0].Descriptor()
+	// projectdigestsend.DefaultID holds the default value on creation for the id field.
+	projectdigestsend.DefaultID = projectdigestsendDescID.Default.(func() uuid.UUID)
+	projectgovernanceroleFields := schema.ProjectGovernanceRole{}.Fields()
+	_ = projectgovernanceroleFields
+	// projectgovernanceroleDescTitle is the schema descriptor for title field.
+	projectgovernanceroleDescTitle := projectgovernanceroleFields[4].Descriptor()
+	// projectgovernancerole.DefaultTitle holds the default value on creation for the title field.
+	projectgovernancerole.DefaultTitle = projectgovernanceroleDescTitle.Default.(string)
+	// projectgovernanceroleDescPersonName is the schema descriptor for person_name field.
+	projectgovernanceroleDescPersonName := projectgovernanceroleFields[6].Descriptor()
+	// projectgovernancerole.DefaultPersonName holds the default value on creation for the person_name field.
+	projectgovernancerole.DefaultPersonName = projectgovernanceroleDescPersonName.Default.(string)
+	// projectgovernanceroleDescOrganisation is the schema descriptor for organisation field.
+	projectgovernanceroleDescOrganisation := projectgovernanceroleFields[7].Descriptor()
+	// projectgovernancerole.DefaultOrganisation holds the default value on creation for the organisation field.
+	projectgovernancerole.DefaultOrganisation = projectgovernanceroleDescOrganisation.Default.(string)
+	// projectgovernanceroleDescResponsibilities is the schema descriptor for responsibilities field.
+	projectgovernanceroleDescResponsibilities := projectgovernanceroleFields[8].Descriptor()
+	// projectgovernancerole.DefaultResponsibilities holds the default value on creation for the responsibilities field.
+	projectgovernancerole.DefaultResponsibilities = projectgovernanceroleDescResponsibilities.Default.(string)
+	// projectgovernanceroleDescCreatedAt is the schema descriptor for created_at field.
+	projectgovernanceroleDescCreatedAt := projectgovernanceroleFields[10].Descriptor()
+	// projectgovernancerole.DefaultCreatedAt holds the default value on creation for the created_at field.
+	projectgovernancerole.DefaultCreatedAt = projectgovernanceroleDescCreatedAt.Default.(func() time.Time)
+	// projectgovernanceroleDescUpdatedAt is the schema descriptor for updated_at field.
+	projectgovernanceroleDescUpdatedAt := projectgovernanceroleFields[11].Descriptor()
+	// projectgovernancerole.DefaultUpdatedAt holds the default value on creation for the updated_at field.
+	projectgovernancerole.DefaultUpdatedAt = projectgovernanceroleDescUpdatedAt.Default.(func() time.Time)
+	// projectgovernancerole.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
+	projectgovernancerole.UpdateDefaultUpdatedAt = projectgovernanceroleDescUpdatedAt.UpdateDefault.(func() time.Time)
+	// projectgovernanceroleDescID is the schema descriptor for id field.
+	projectgovernanceroleDescID := projectgovernanceroleFields[0].Descriptor()
+	// projectgovernancerole.DefaultID holds the default value on creation for the id field.
+	projectgovernancerole.DefaultID = projectgovernanceroleDescID.Default.(func() uuid.UUID)
 	projectmemberFields := schema.ProjectMember{}.Fields()
 	_ = projectmemberFields
 	// projectmemberDescJoinedAt is the schema descriptor for joined_at field.
@@ -360,6 +474,30 @@ func init() {
 	projectmemberDescID := projectmemberFields[0].Descriptor()
 	// projectmember.DefaultID holds the default value on creation for the id field.
 	projectmember.DefaultID = projectmemberDescID.Default.(func() uuid.UUID)
+	projectracientryFields := schema.ProjectRACIEntry{}.Fields()
+	_ = projectracientryFields
+	// projectracientryDescActivity is the schema descriptor for activity field.
+	projectracientryDescActivity := projectracientryFields[3].Descriptor()
+	// projectracientry.ActivityValidator is a validator for the "activity" field. It is called by the builders before save.
+	projectracientry.ActivityValidator = projectracientryDescActivity.Validators[0].(func(string) error)
+	// projectracientryDescPosition is the schema descriptor for position field.
+	projectracientryDescPosition := projectracientryFields[9].Descriptor()
+	// projectracientry.DefaultPosition holds the default value on creation for the position field.
+	projectracientry.DefaultPosition = projectracientryDescPosition.Default.(int)
+	// projectracientryDescCreatedAt is the schema descriptor for created_at field.
+	projectracientryDescCreatedAt := projectracientryFields[11].Descriptor()
+	// projectracientry.DefaultCreatedAt holds the default value on creation for the created_at field.
+	projectracientry.DefaultCreatedAt = projectracientryDescCreatedAt.Default.(func() time.Time)
+	// projectracientryDescUpdatedAt is the schema descriptor for updated_at field.
+	projectracientryDescUpdatedAt := projectracientryFields[12].Descriptor()
+	// projectracientry.DefaultUpdatedAt holds the default value on creation for the updated_at field.
+	projectracientry.DefaultUpdatedAt = projectracientryDescUpdatedAt.Default.(func() time.Time)
+	// projectracientry.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
+	projectracientry.UpdateDefaultUpdatedAt = projectracientryDescUpdatedAt.UpdateDefault.(func() time.Time)
+	// projectracientryDescID is the schema descriptor for id field.
+	projectracientryDescID := projectracientryFields[0].Descriptor()
+	// projectracientry.DefaultID holds the default value on creation for the id field.
+	projectracientry.DefaultID = projectracientryDescID.Default.(func() uuid.UUID)
 	projectriskFields := schema.ProjectRisk{}.Fields()
 	_ = projectriskFields
 	// projectriskDescTitle is the schema descriptor for title field.
@@ -384,6 +522,58 @@ func init() {
 	projectriskDescID := projectriskFields[0].Descriptor()
 	// projectrisk.DefaultID holds the default value on creation for the id field.
 	projectrisk.DefaultID = projectriskDescID.Default.(func() uuid.UUID)
+	projectstatusreportFields := schema.ProjectStatusReport{}.Fields()
+	_ = projectstatusreportFields
+	// projectstatusreportDescTitle is the schema descriptor for title field.
+	projectstatusreportDescTitle := projectstatusreportFields[3].Descriptor()
+	// projectstatusreport.TitleValidator is a validator for the "title" field. It is called by the builders before save.
+	projectstatusreport.TitleValidator = projectstatusreportDescTitle.Validators[0].(func(string) error)
+	// projectstatusreportDescStatus is the schema descriptor for status field.
+	projectstatusreportDescStatus := projectstatusreportFields[6].Descriptor()
+	// projectstatusreport.DefaultStatus holds the default value on creation for the status field.
+	projectstatusreport.DefaultStatus = projectstatusreportDescStatus.Default.(string)
+	// projectstatusreportDescRagOverall is the schema descriptor for rag_overall field.
+	projectstatusreportDescRagOverall := projectstatusreportFields[7].Descriptor()
+	// projectstatusreport.DefaultRagOverall holds the default value on creation for the rag_overall field.
+	projectstatusreport.DefaultRagOverall = projectstatusreportDescRagOverall.Default.(string)
+	// projectstatusreportDescRagSchedule is the schema descriptor for rag_schedule field.
+	projectstatusreportDescRagSchedule := projectstatusreportFields[8].Descriptor()
+	// projectstatusreport.DefaultRagSchedule holds the default value on creation for the rag_schedule field.
+	projectstatusreport.DefaultRagSchedule = projectstatusreportDescRagSchedule.Default.(string)
+	// projectstatusreportDescRagCost is the schema descriptor for rag_cost field.
+	projectstatusreportDescRagCost := projectstatusreportFields[9].Descriptor()
+	// projectstatusreport.DefaultRagCost holds the default value on creation for the rag_cost field.
+	projectstatusreport.DefaultRagCost = projectstatusreportDescRagCost.Default.(string)
+	// projectstatusreportDescRagScope is the schema descriptor for rag_scope field.
+	projectstatusreportDescRagScope := projectstatusreportFields[10].Descriptor()
+	// projectstatusreport.DefaultRagScope holds the default value on creation for the rag_scope field.
+	projectstatusreport.DefaultRagScope = projectstatusreportDescRagScope.Default.(string)
+	// projectstatusreportDescNarrative is the schema descriptor for narrative field.
+	projectstatusreportDescNarrative := projectstatusreportFields[11].Descriptor()
+	// projectstatusreport.DefaultNarrative holds the default value on creation for the narrative field.
+	projectstatusreport.DefaultNarrative = projectstatusreportDescNarrative.Default.(string)
+	// projectstatusreportDescClientVisible is the schema descriptor for client_visible field.
+	projectstatusreportDescClientVisible := projectstatusreportFields[19].Descriptor()
+	// projectstatusreport.DefaultClientVisible holds the default value on creation for the client_visible field.
+	projectstatusreport.DefaultClientVisible = projectstatusreportDescClientVisible.Default.(bool)
+	// projectstatusreportDescIncludeFinancials is the schema descriptor for include_financials field.
+	projectstatusreportDescIncludeFinancials := projectstatusreportFields[20].Descriptor()
+	// projectstatusreport.DefaultIncludeFinancials holds the default value on creation for the include_financials field.
+	projectstatusreport.DefaultIncludeFinancials = projectstatusreportDescIncludeFinancials.Default.(bool)
+	// projectstatusreportDescCreatedAt is the schema descriptor for created_at field.
+	projectstatusreportDescCreatedAt := projectstatusreportFields[27].Descriptor()
+	// projectstatusreport.DefaultCreatedAt holds the default value on creation for the created_at field.
+	projectstatusreport.DefaultCreatedAt = projectstatusreportDescCreatedAt.Default.(func() time.Time)
+	// projectstatusreportDescUpdatedAt is the schema descriptor for updated_at field.
+	projectstatusreportDescUpdatedAt := projectstatusreportFields[28].Descriptor()
+	// projectstatusreport.DefaultUpdatedAt holds the default value on creation for the updated_at field.
+	projectstatusreport.DefaultUpdatedAt = projectstatusreportDescUpdatedAt.Default.(func() time.Time)
+	// projectstatusreport.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
+	projectstatusreport.UpdateDefaultUpdatedAt = projectstatusreportDescUpdatedAt.UpdateDefault.(func() time.Time)
+	// projectstatusreportDescID is the schema descriptor for id field.
+	projectstatusreportDescID := projectstatusreportFields[0].Descriptor()
+	// projectstatusreport.DefaultID holds the default value on creation for the id field.
+	projectstatusreport.DefaultID = projectstatusreportDescID.Default.(func() uuid.UUID)
 	projecttemplateFields := schema.ProjectTemplate{}.Fields()
 	_ = projecttemplateFields
 	// projecttemplateDescName is the schema descriptor for name field.

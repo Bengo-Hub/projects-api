@@ -11,6 +11,7 @@ import (
 	"go.uber.org/zap"
 
 	"github.com/bengobox/projects-service/internal/qamodel"
+	"github.com/bengobox/projects-service/internal/services/portal"
 	"github.com/bengobox/projects-service/internal/services/qa"
 )
 
@@ -30,10 +31,18 @@ type QAInviteeHandler struct {
 	log          *zap.Logger
 	svc          *qa.Service
 	cookieSecure bool
+	verifier     portal.EmailVerifier
 }
 
 func NewQAInviteeHandler(log *zap.Logger, svc *qa.Service, cookieSecure bool) *QAInviteeHandler {
 	return &QAInviteeHandler{log: log.Named("qa.invitee"), svc: svc, cookieSecure: cookieSecure}
+}
+
+// WithEmailVerifier proves the token's email with auth-api before an SSO sign-in is let in on an
+// invite (the same check the client portal makes). Without it SSO access is refused.
+func (h *QAInviteeHandler) WithEmailVerifier(v portal.EmailVerifier) *QAInviteeHandler {
+	h.verifier = v
+	return h
 }
 
 // RegisterRoutes mounts the invitee routes on the root router. requireAuth wraps the SSO route;
@@ -71,10 +80,27 @@ func (h *QAInviteeHandler) AccessByEmailCode(w http.ResponseWriter, r *http.Requ
 	h.grant(w, g, err)
 }
 
-// AccessBySSO lets in a signed-in user whose token email holds an invite.
+// AccessBySSO lets in a signed-in user whose token email holds an invite. The email must be one
+// auth-api has verified for that user: a token's email alone is self-asserted at sign-up, so an
+// account registered with an invitee's address must not inherit the invite.
 func (h *QAInviteeHandler) AccessBySSO(w http.ResponseWriter, r *http.Request) {
 	claims, ok := authclient.ClaimsFromContext(r.Context())
-	if !ok || claims == nil || claims.Email == "" || claims.IsService {
+	if !ok || claims == nil || claims.Email == "" || claims.IsService || h.verifier == nil {
+		qaError(w, qa.ErrAccessDenied)
+		return
+	}
+	userID, err := uuid.Parse(claims.Subject)
+	if err != nil {
+		qaError(w, qa.ErrAccessDenied)
+		return
+	}
+	proven, verified, err := h.verifier.VerifiedEmail(r.Context(), userID)
+	if err != nil {
+		h.log.Warn("qa sso access: email verification unavailable", zap.Error(err))
+		respondError(w, http.StatusServiceUnavailable, "email verification is unavailable; try again shortly")
+		return
+	}
+	if !verified || !strings.EqualFold(strings.TrimSpace(proven), strings.TrimSpace(claims.Email)) {
 		qaError(w, qa.ErrAccessDenied)
 		return
 	}

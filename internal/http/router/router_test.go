@@ -89,6 +89,8 @@ func testDeps(t *testing.T, r *fakeRBAC, members fakeMembers) Deps {
 			Financials:  handlers.NewFinancialsHandler(log, nil),
 			Time:        handlers.NewTimeHandler(log, nil),
 			Planning:    handlers.NewPlanningHandler(log, nil, nil),
+			Reports:     handlers.NewStatusReportHandler(log, nil, nil, nil, nil),
+			Governance:  handlers.NewGovernanceHandler(log, nil),
 		},
 		Authenticate: func(next http.Handler) http.Handler {
 			return http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {

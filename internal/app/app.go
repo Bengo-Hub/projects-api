@@ -25,6 +25,7 @@ import (
 	handlers "github.com/bengobox/projects-service/internal/http/handlers"
 	router "github.com/bengobox/projects-service/internal/http/router"
 	"github.com/bengobox/projects-service/internal/modules/rbac"
+	"github.com/bengobox/projects-service/internal/platform/aicredits"
 	"github.com/bengobox/projects-service/internal/platform/authotp"
 	"github.com/bengobox/projects-service/internal/platform/authusers"
 	"github.com/bengobox/projects-service/internal/platform/catalog"
@@ -35,13 +36,17 @@ import (
 	"github.com/bengobox/projects-service/internal/platform/realtime"
 	"github.com/bengobox/projects-service/internal/platform/ticketing"
 	"github.com/bengobox/projects-service/internal/platform/treasury"
+	"github.com/bengobox/projects-service/internal/platform/vera"
 	"github.com/bengobox/projects-service/internal/services/activity"
+	"github.com/bengobox/projects-service/internal/services/aiassist"
 	"github.com/bengobox/projects-service/internal/services/attachments"
 	"github.com/bengobox/projects-service/internal/services/billing"
 	"github.com/bengobox/projects-service/internal/services/comments"
 	"github.com/bengobox/projects-service/internal/services/crmsync"
+	"github.com/bengobox/projects-service/internal/services/digest"
 	"github.com/bengobox/projects-service/internal/services/fieldkeys"
 	"github.com/bengobox/projects-service/internal/services/financials"
+	"github.com/bengobox/projects-service/internal/services/governance"
 	"github.com/bengobox/projects-service/internal/services/members"
 	"github.com/bengobox/projects-service/internal/services/membership"
 	"github.com/bengobox/projects-service/internal/services/milestones"
@@ -49,6 +54,7 @@ import (
 	"github.com/bengobox/projects-service/internal/services/portal"
 	projectssvc "github.com/bengobox/projects-service/internal/services/projects"
 	"github.com/bengobox/projects-service/internal/services/qa"
+	"github.com/bengobox/projects-service/internal/services/statusreports"
 	"github.com/bengobox/projects-service/internal/services/tasks"
 	"github.com/bengobox/projects-service/internal/services/tenders"
 	"github.com/bengobox/projects-service/internal/services/timetracking"
@@ -81,6 +87,51 @@ type App struct {
 	fieldKeys *fieldkeys.Service
 	// tasks creates the next occurrence of recurring tasks (sprint 16) on a ticker.
 	tasks *tasks.Service
+	// digest sends the weekly projects digest (sprint 7) on a ticker.
+	digest *digest.Service
+}
+
+// digestEvery is how often the digest job wakes; it sends only in the three hours from
+// digestFromHour UTC on a Monday, and each person's digest is written once per ISO week
+// (digest.Service), so the later wakes of the same Monday only pick up what an earlier one could
+// not finish.
+const (
+	digestEvery    = time.Hour
+	digestFromHour = 5 // 08:00 in Nairobi
+)
+
+// runDigest wakes every digestEvery until ctx ends. Each wake is claimed fleet-wide through the
+// shared run-once helper, like the recurring task job, so one pod does the work.
+func (a *App) runDigest(ctx context.Context) {
+	tick := time.NewTicker(digestEvery)
+	defer tick.Stop()
+	run := func() {
+		now := time.Now().UTC()
+		// Three wakes on a Monday morning: the first sends, the next two finish what a restart or an
+		// error left (people already sent this week are skipped).
+		if now.Weekday() != time.Monday || now.Hour() < digestFromHour || now.Hour() > digestFromHour+2 {
+			return
+		}
+		if !sharedcache.ClaimPeriod(ctx, "projects:weekly-digest", digestEvery) {
+			return
+		}
+		n, err := a.digest.Run(ctx, now)
+		if err != nil {
+			a.log.Warn("weekly digest run failed", zap.Error(err))
+		}
+		if n > 0 {
+			a.log.Info("weekly digest sent", zap.Int("people", n))
+		}
+	}
+	run()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-tick.C:
+			run()
+		}
+	}
 }
 
 // recurringEvery is how often the recurring task job runs; one pod per period does the work.
@@ -260,7 +311,8 @@ func New(ctx context.Context) (*App, error) {
 	// progress for earned value.
 	treasuryClient := treasury.NewClient(cfg.Services.TreasuryURL, cfg.Auth.APIKey)
 	erpClient := erp.NewClient(cfg.Services.ERPURL, cfg.Auth.APIKey)
-	financialsHandler := handlers.NewFinancialsHandler(log, financials.NewService(entClient, treasuryClient, log).WithERP(erpClient))
+	financialsService := financials.NewService(entClient, treasuryClient, log).WithERP(erpClient)
+	financialsHandler := handlers.NewFinancialsHandler(log, financialsService)
 	// Billing creates draft invoices in treasury from milestones, ERP hours and retainers.
 	billingService := billing.NewService(entClient, treasuryClient, erpClient, redisClient, log)
 	billingHandler := handlers.NewBillingHandler(log, billingService)
@@ -335,9 +387,32 @@ func New(ctx context.Context) (*App, error) {
 	}
 	portalHandler := handlers.NewPortalHandler(log, portalService, milestoneService, taskService, commentService, portalFiles).
 		WithInvoices(billingService)
+	// Status reports (sprint 7): filled from the project and the financials service, PDFs through
+	// the shared reports module, shared with clients in the portal; a shared report reaches invited
+	// clients at their marketflow contact (best effort, like the milestone review notice).
+	reportService := statusreports.NewService(entClient, financialsService, log)
+	if crm := marketflow.NewClient(cfg.Services.MarketflowURL, cfg.Auth.APIKey); crm.Enabled() {
+		reportService.WithContacts(crm)
+	}
+	digestService := digest.NewService(entClient, log)
+	reportHandler := handlers.NewStatusReportHandler(log, reportService, portalService,
+		handlers.NewTenantResolver(cacheClient, cfg.Auth.ServiceURL), digestService)
+	governanceHandler := handlers.NewGovernanceHandler(log, governance.NewService(entClient, log))
+	// AI assistant (sprint 10): marketflow-ai runs every model call (it picks the model), and the
+	// tenant's prepaid AI credits in subscriptions-api pay for each answer. Answers are drafts only.
+	aiUsage := aiassist.NewEntUsage(entClient)
+	aiHandler := handlers.NewAIHandler(log, aiassist.NewService(aiassist.Deps{
+		Client:         entClient,
+		Model:          vera.NewClient(cfg.AI.URL, cfg.Auth.APIKey, cfg.AI.Timeout, log),
+		Wallet:         aicredits.NewClient(cfg.Services.SubscriptionsURL, cfg.Auth.APIKey, log),
+		Answers:        aiassist.NewRedisAnswerCache(redisClient),
+		Usage:          aiUsage,
+		CreditsPerCall: cfg.AI.CreditsPerCall,
+	}, log), aiUsage)
 	qaRoutes := router.QARoutes{
 		Tenant:  handlers.NewQAHandler(log, qaService),
-		Invitee: handlers.NewQAInviteeHandler(log, qaService, cfg.QA.CookieSecure),
+		Invitee: handlers.NewQAInviteeHandler(log, qaService, cfg.QA.CookieSecure).
+			WithEmailVerifier(authusers.New(cfg.Auth.ServiceURL, cfg.Auth.APIKey, cacheClient, log)),
 	}
 
 	// Initialize auth-service JWT validator
@@ -396,6 +471,9 @@ func New(ctx context.Context) (*App, error) {
 			Portal:   portalHandler,
 			Billing:  billingHandler,
 			Planning: planningHandler,
+			Reports:    reportHandler,
+			Governance: governanceHandler,
+			AI:         aiHandler,
 		},
 		Authenticate:   authMiddleware.RequireAuth,
 		AllowedOrigins: cfg.HTTP.AllowedOrigins,
@@ -433,6 +511,7 @@ func New(ctx context.Context) (*App, error) {
 		qaFeatures:   qa.NewFeatureEventsConsumer(qaService, log),
 		fieldKeys:    fieldKeys,
 		tasks:        taskService,
+		digest:       digestService,
 	}, nil
 }
 
@@ -483,6 +562,9 @@ func (a *App) Run(ctx context.Context) error {
 	}
 	if a.tasks != nil {
 		go a.runRecurring(ctx)
+	}
+	if a.digest != nil {
+		go a.runDigest(ctx)
 	}
 
 	errCh := make(chan error, 1)

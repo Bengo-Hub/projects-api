@@ -449,6 +449,11 @@ func (s *Service) Convert(ctx context.Context, tenantID, tenderID uuid.UUID, in 
 		if err := emit(ctx, tx, t, EventConverted, extra); err != nil {
 			return err
 		}
+		if err := notifyCommittee(ctx, tx, EventNoticeConverted, t, ProjectPath(ctx, p.ID), map[string]any{
+			"project_id": p.ID.String(), "project_name": p.Name,
+		}); err != nil {
+			return err
+		}
 		res = ConvertResult{Project: p, Tender: t, MembersAdded: len(team), DocumentsLinked: len(docs), Template: applied, Budget: budget}
 		return nil
 	})

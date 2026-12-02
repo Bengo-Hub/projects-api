@@ -3,6 +3,7 @@ package tenders
 import (
 	"context"
 	"fmt"
+	"net/url"
 	"slices"
 	"strings"
 	"time"
@@ -728,6 +729,15 @@ func (s *Service) ScheduleMeeting(ctx context.Context, tenantID, tenderID uuid.U
 	platform := input.Platform
 	if platform == "" {
 		platform = "physical"
+	}
+	// The link is rendered as a "Join" anchor for everyone on the tender, so only an https link
+	// is kept (no javascript: or other schemes), like a document link.
+	if raw := strings.TrimSpace(input.MeetingURL); raw != "" {
+		u, err := url.Parse(raw)
+		if err != nil || u.Scheme != "https" || u.Host == "" || len(raw) > 2000 {
+			return nil, ErrValidation("the meeting link must be an https address")
+		}
+		input.MeetingURL = u.String()
 	}
 	var m *ent.TenderMeeting
 	err := s.onTender(ctx, tenantID, tenderID, func(tx *ent.Tx) (map[string]any, error) {

@@ -88,10 +88,13 @@ func (s *Service) SyncUser(ctx context.Context, req SyncUserRequest) (*SyncUserR
 	headers := map[string]string{
 		"X-API-Key": s.apiKey,
 	}
+	// merge_roles: an invite only ever adds to someone's tenant roles, never replaces them. auth-api
+	// already merges for service callers; asking for it keeps that true if the default changes.
 	body := map[string]any{
-		"email":   req.Email,
-		"roles":   roles,
-		"service": service,
+		"email":       req.Email,
+		"roles":       roles,
+		"service":     service,
+		"merge_roles": true,
 	}
 
 	path := fmt.Sprintf("/api/v1/s2s/tenants/%s/members", req.TenantID)

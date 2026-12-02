@@ -6,6 +6,9 @@ import (
 	"entgo.io/ent/dialect/sql"
 )
 
+// AIUsage is the predicate function for aiusage builders.
+type AIUsage func(*sql.Selector)
+
 // Activity is the predicate function for activity builders.
 type Activity func(*sql.Selector)
 
@@ -42,11 +45,26 @@ type ProjectBaseline func(*sql.Selector)
 // ProjectChangeRequest is the predicate function for projectchangerequest builders.
 type ProjectChangeRequest func(*sql.Selector)
 
+// ProjectDecision is the predicate function for projectdecision builders.
+type ProjectDecision func(*sql.Selector)
+
+// ProjectDigestSend is the predicate function for projectdigestsend builders.
+type ProjectDigestSend func(*sql.Selector)
+
+// ProjectGovernanceRole is the predicate function for projectgovernancerole builders.
+type ProjectGovernanceRole func(*sql.Selector)
+
 // ProjectMember is the predicate function for projectmember builders.
 type ProjectMember func(*sql.Selector)
 
+// ProjectRACIEntry is the predicate function for projectracientry builders.
+type ProjectRACIEntry func(*sql.Selector)
+
 // ProjectRisk is the predicate function for projectrisk builders.
 type ProjectRisk func(*sql.Selector)
+
+// ProjectStatusReport is the predicate function for projectstatusreport builders.
+type ProjectStatusReport func(*sql.Selector)
 
 // ProjectTemplate is the predicate function for projecttemplate builders.
 type ProjectTemplate func(*sql.Selector)

@@ -22,7 +22,7 @@ Server side built; the portal screens in projects-ui come next, from the contrac
 | US-14.2 | API done except invoices | `/portal/projects...`; tasks and files shared through the sharing routes; invoices answer `[]` until treasury lists a project's invoices over S2S |
 | US-14.3 | API done | `POST /portal/projects/{id}/milestones/{mid}/decision`; statuses `ready_for_review`, `approved`, `changes_requested` |
 | US-14.4 | API done | client thread on the comments table (`metadata.thread = client`) |
-| US-14.5 | API and notices done | email and WhatsApp `_btn` templates in notifications-api; the four WhatsApp templates wait for the Meta sync. A shared status report notice is not built (no status report feature yet) |
+| US-14.5 | API and notices done | email and WhatsApp `_btn` templates in notifications-api; the four WhatsApp templates wait for the Meta sync. Shared status reports built 2026-11-17 (sprint 7): `POST /projects/{id}/status-reports/{rid}/share`, the portal's `/portal/projects/{id}/status-reports` (HTML data and PDF, active clients of that project only, financials only when included), notice `project.status_report.shared` to each signed-in client and, after the commit, each invited client at their marketflow contact |
 
 ### UI (projects-ui, 2026-11-17)
 
@@ -68,7 +68,7 @@ Server side built; the portal screens in projects-ui come next, from the contrac
 - [x] Milestone create and update now pass the tenant slug, so the review links start with
   `/{org}` like the other notices.
 - Still open: WhatsApp for the two thread notices (email only until I submit the templates to
-  Meta), and the shared status report notice of US-14.5.
+  Meta). The shared status report notice of US-14.5 was built on 2026-11-17 with sprint 7.
 
 Schema: none. Client rows, sharing flags and the thread all live in existing metadata columns;
 the review lives in the milestone status and its activity entry.

@@ -23,6 +23,20 @@ type Config struct {
 	Services    ServicesConfig
 	QA          QAConfig
 	Attachments AttachmentsConfig
+	AI          AIConfig
+}
+
+// AIConfig is the AI assistant (sprint 10). Every model call runs in marketflow-ai (Vera), which
+// picks the model from its own provider settings and the providers' live model lists, so no model
+// id is named here. Each call is paid from the tenant's prepaid AI credits in subscriptions-api
+// (Services.SubscriptionsURL), the same wallet ticketing and MarketFlow spend.
+type AIConfig struct {
+	URL string `envconfig:"MARKETFLOW_AI_URL" default:"http://marketflow-ai.marketflow.svc.cluster.local:4001"`
+	// Timeout bounds one AI call. AI calls are never retried, so a slow model costs one wait only.
+	// It stays under HTTP_WRITE_TIMEOUT (20s) so the answer can still be written.
+	Timeout time.Duration `envconfig:"AI_TIMEOUT" default:"17s"`
+	// CreditsPerCall is the price of one AI draft in AI credits (ticketing charges 1 as well).
+	CreditsPerCall int64 `envconfig:"AI_CREDITS_PER_CALL" default:"1"`
 }
 
 // AttachmentsConfig holds the server-side rules for task and project attachments. The storage

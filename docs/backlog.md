@@ -88,17 +88,29 @@ Project finance (gated on `budget_tracking`, T3):
 - Utilisation from ERP timesheet hours. Commit `b9fff12`.
 - `GET /tasks/trend` (created, completed, overdue at month end) and `GET /projects/metrics` (counts by status). Commits `ff9338b`, `8a87dd5`.
 
+## Governance and reporting, sprint 7 (built 2026-11-17)
+
+Done: status reports (auto-filled, RAG, draft and publish, history, PDF through the shared reports
+module), sharing a report with the client in the portal with its notice (sprint 14 US-14.5), the
+weekly email and WhatsApp digest with a tenant switch, and governance roles, the RACI matrix and the
+decision log (`docs/api.md`, "Governance and reporting"). Still open:
+
+- Activity reports and digital signing sheets (US-7.4), Excel export of a status report (US-7.3).
+- The digest goes at 05:00 UTC for every tenant; a tenant time zone would move it to each tenant's
+  own Monday morning.
+- Governance notices: a decision waiting for an approver shows in their digest only; a direct notice
+  when it is logged is the follow-up if teams ask for it.
+- The WhatsApp templates of the report, digest and tender notices wait for the Meta sync.
+
 ## Tenders
 
 Built 2026-11-17 (see `docs/api.md`, "Tenders"): sections and section review, submissions (online,
 email and physical), the scored go/no-go decision and the evaluation summary, manual status moves,
 the outcome, stored documents, list search and sort, `project.tender.*` events, and the conversion
 of a won tender into a project with the team, documents, an optional template and a draft treasury
-budget. Still open:
-
-- notifications-api consumers for the tender events: the section notices to the assignee and the
-  reviewer, the committee notice on a go/no-go decision, and the won and lost notices. Source:
-  sprint-1 US-1.3, US-1.6 to US-1.8.
+budget. The person-addressed tender notices (go/no-go to the committee and owner, section review to
+the reviewer, the verdict to the assignee, won, lost and converted) were built on 2026-11-17 as
+`project.tender.notice.*` with their notifications-api consumer. Still open:
 - Sending the email submission from the system (today the team sends it and the submission records
   it). Source: sprint-1 US-1.10.
 - Project charter and stakeholder register after a conversion. Source: sprint-2 US-2.2, US-2.3.
@@ -124,7 +136,14 @@ budget. Still open:
 
 - Google Meet, Microsoft Teams and Zoom meeting creation. Source: sprint-1, sprint-9.
 - Superset views and embedding. Deferred. Source: sprint-8, superset-integration.md.
-- pgvector semantic search and AI features. Source: sprint-1, sprint-10.
+- pgvector semantic search and embeddings (needs an embeddings route in marketflow-ai and a vector
+  column), tender recommendations from past wins, predictive completion and overrun alerts. The AI
+  assistant itself (drafts on prepaid AI credits) was built 2026-11-17, see `docs/api.md`. Source:
+  sprint-1, sprint-10.
+- AI follow ups (sprint 10): a Projects AI plan code if the owner wants AI tier-gated (today only
+  `project_management` plus credits); wire the status summary into the status report editor
+  (`POST /projects/{id}/ai/status-summary`); show the tenant's AI credit balance and a top up link
+  next to the AI buttons (subscriptions-api `GET /credits`).
 
 ## Quality
 

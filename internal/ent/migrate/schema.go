@@ -9,6 +9,40 @@ import (
 )
 
 var (
+	// AiUsagesColumns holds the columns for the "ai_usages" table.
+	AiUsagesColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeUUID},
+		{Name: "tenant_id", Type: field.TypeUUID},
+		{Name: "user_id", Type: field.TypeUUID, Nullable: true},
+		{Name: "project_id", Type: field.TypeUUID, Nullable: true},
+		{Name: "feature", Type: field.TypeString},
+		{Name: "status", Type: field.TypeString},
+		{Name: "reason", Type: field.TypeString, Nullable: true},
+		{Name: "credit_key", Type: field.TypeString},
+		{Name: "credits_charged", Type: field.TypeInt64, Default: 0},
+		{Name: "exempt", Type: field.TypeBool, Default: false},
+		{Name: "replayed", Type: field.TypeBool, Default: false},
+		{Name: "total_tokens", Type: field.TypeInt, Default: 0},
+		{Name: "created_at", Type: field.TypeTime},
+	}
+	// AiUsagesTable holds the schema information for the "ai_usages" table.
+	AiUsagesTable = &schema.Table{
+		Name:       "ai_usages",
+		Columns:    AiUsagesColumns,
+		PrimaryKey: []*schema.Column{AiUsagesColumns[0]},
+		Indexes: []*schema.Index{
+			{
+				Name:    "aiusage_tenant_id_created_at",
+				Unique:  false,
+				Columns: []*schema.Column{AiUsagesColumns[1], AiUsagesColumns[12]},
+			},
+			{
+				Name:    "aiusage_tenant_id_feature_created_at",
+				Unique:  false,
+				Columns: []*schema.Column{AiUsagesColumns[1], AiUsagesColumns[4], AiUsagesColumns[12]},
+			},
+		},
+	}
 	// ActivitiesColumns holds the columns for the "activities" table.
 	ActivitiesColumns = []*schema.Column{
 		{Name: "id", Type: field.TypeUUID},
@@ -405,6 +439,93 @@ var (
 			},
 		},
 	}
+	// ProjectDecisionsColumns holds the columns for the "project_decisions" table.
+	ProjectDecisionsColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeUUID},
+		{Name: "tenant_id", Type: field.TypeUUID},
+		{Name: "project_id", Type: field.TypeUUID},
+		{Name: "number", Type: field.TypeInt},
+		{Name: "title", Type: field.TypeString},
+		{Name: "context", Type: field.TypeString, Size: 2147483647, Default: ""},
+		{Name: "decision", Type: field.TypeString, Size: 2147483647, Default: ""},
+		{Name: "rationale", Type: field.TypeString, Size: 2147483647, Default: ""},
+		{Name: "impact", Type: field.TypeString, Default: ""},
+		{Name: "status", Type: field.TypeString, Default: "proposed"},
+		{Name: "proposed_by", Type: field.TypeUUID},
+		{Name: "approver_ids", Type: field.TypeJSON, Nullable: true},
+		{Name: "approvals", Type: field.TypeJSON, Nullable: true},
+		{Name: "decided_at", Type: field.TypeTime, Nullable: true},
+		{Name: "superseded_by", Type: field.TypeUUID, Nullable: true},
+		{Name: "created_at", Type: field.TypeTime},
+		{Name: "updated_at", Type: field.TypeTime},
+	}
+	// ProjectDecisionsTable holds the schema information for the "project_decisions" table.
+	ProjectDecisionsTable = &schema.Table{
+		Name:       "project_decisions",
+		Columns:    ProjectDecisionsColumns,
+		PrimaryKey: []*schema.Column{ProjectDecisionsColumns[0]},
+		Indexes: []*schema.Index{
+			{
+				Name:    "projectdecision_tenant_id_project_id_number",
+				Unique:  true,
+				Columns: []*schema.Column{ProjectDecisionsColumns[1], ProjectDecisionsColumns[2], ProjectDecisionsColumns[3]},
+			},
+			{
+				Name:    "projectdecision_tenant_id_status",
+				Unique:  false,
+				Columns: []*schema.Column{ProjectDecisionsColumns[1], ProjectDecisionsColumns[9]},
+			},
+		},
+	}
+	// ProjectDigestSendsColumns holds the columns for the "project_digest_sends" table.
+	ProjectDigestSendsColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeUUID},
+		{Name: "tenant_id", Type: field.TypeUUID},
+		{Name: "user_id", Type: field.TypeUUID},
+		{Name: "week", Type: field.TypeString},
+		{Name: "sent_at", Type: field.TypeTime},
+	}
+	// ProjectDigestSendsTable holds the schema information for the "project_digest_sends" table.
+	ProjectDigestSendsTable = &schema.Table{
+		Name:       "project_digest_sends",
+		Columns:    ProjectDigestSendsColumns,
+		PrimaryKey: []*schema.Column{ProjectDigestSendsColumns[0]},
+		Indexes: []*schema.Index{
+			{
+				Name:    "projectdigestsend_tenant_id_user_id_week",
+				Unique:  true,
+				Columns: []*schema.Column{ProjectDigestSendsColumns[1], ProjectDigestSendsColumns[2], ProjectDigestSendsColumns[3]},
+			},
+		},
+	}
+	// ProjectGovernanceRolesColumns holds the columns for the "project_governance_roles" table.
+	ProjectGovernanceRolesColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeUUID},
+		{Name: "tenant_id", Type: field.TypeUUID},
+		{Name: "project_id", Type: field.TypeUUID},
+		{Name: "role", Type: field.TypeString},
+		{Name: "title", Type: field.TypeString, Default: ""},
+		{Name: "user_id", Type: field.TypeUUID, Nullable: true},
+		{Name: "person_name", Type: field.TypeString, Default: ""},
+		{Name: "organisation", Type: field.TypeString, Default: ""},
+		{Name: "responsibilities", Type: field.TypeString, Size: 2147483647, Default: ""},
+		{Name: "created_by", Type: field.TypeUUID, Nullable: true},
+		{Name: "created_at", Type: field.TypeTime},
+		{Name: "updated_at", Type: field.TypeTime},
+	}
+	// ProjectGovernanceRolesTable holds the schema information for the "project_governance_roles" table.
+	ProjectGovernanceRolesTable = &schema.Table{
+		Name:       "project_governance_roles",
+		Columns:    ProjectGovernanceRolesColumns,
+		PrimaryKey: []*schema.Column{ProjectGovernanceRolesColumns[0]},
+		Indexes: []*schema.Index{
+			{
+				Name:    "projectgovernancerole_tenant_id_project_id_role",
+				Unique:  false,
+				Columns: []*schema.Column{ProjectGovernanceRolesColumns[1], ProjectGovernanceRolesColumns[2], ProjectGovernanceRolesColumns[3]},
+			},
+		},
+	}
 	// ProjectMembersColumns holds the columns for the "project_members" table.
 	ProjectMembersColumns = []*schema.Column{
 		{Name: "id", Type: field.TypeUUID},
@@ -434,6 +555,35 @@ var (
 				Name:    "projectmember_tenant_id_project_id_user_id",
 				Unique:  false,
 				Columns: []*schema.Column{ProjectMembersColumns[1], ProjectMembersColumns[7], ProjectMembersColumns[2]},
+			},
+		},
+	}
+	// ProjectRaciEntriesColumns holds the columns for the "project_raci_entries" table.
+	ProjectRaciEntriesColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeUUID},
+		{Name: "tenant_id", Type: field.TypeUUID},
+		{Name: "project_id", Type: field.TypeUUID},
+		{Name: "activity", Type: field.TypeString},
+		{Name: "task_id", Type: field.TypeUUID, Nullable: true},
+		{Name: "accountable_id", Type: field.TypeUUID},
+		{Name: "responsible_ids", Type: field.TypeJSON, Nullable: true},
+		{Name: "consulted_ids", Type: field.TypeJSON, Nullable: true},
+		{Name: "informed_ids", Type: field.TypeJSON, Nullable: true},
+		{Name: "position", Type: field.TypeInt, Default: 0},
+		{Name: "created_by", Type: field.TypeUUID, Nullable: true},
+		{Name: "created_at", Type: field.TypeTime},
+		{Name: "updated_at", Type: field.TypeTime},
+	}
+	// ProjectRaciEntriesTable holds the schema information for the "project_raci_entries" table.
+	ProjectRaciEntriesTable = &schema.Table{
+		Name:       "project_raci_entries",
+		Columns:    ProjectRaciEntriesColumns,
+		PrimaryKey: []*schema.Column{ProjectRaciEntriesColumns[0]},
+		Indexes: []*schema.Index{
+			{
+				Name:    "projectracientry_tenant_id_project_id_position",
+				Unique:  false,
+				Columns: []*schema.Column{ProjectRaciEntriesColumns[1], ProjectRaciEntriesColumns[2], ProjectRaciEntriesColumns[9]},
 			},
 		},
 	}
@@ -472,6 +622,61 @@ var (
 				Name:    "projectrisk_tenant_id_project_id_score",
 				Unique:  false,
 				Columns: []*schema.Column{ProjectRisksColumns[1], ProjectRisksColumns[2], ProjectRisksColumns[8]},
+			},
+		},
+	}
+	// ProjectStatusReportsColumns holds the columns for the "project_status_reports" table.
+	ProjectStatusReportsColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeUUID},
+		{Name: "tenant_id", Type: field.TypeUUID},
+		{Name: "project_id", Type: field.TypeUUID},
+		{Name: "title", Type: field.TypeString},
+		{Name: "period_start", Type: field.TypeTime},
+		{Name: "period_end", Type: field.TypeTime},
+		{Name: "status", Type: field.TypeString, Default: "draft"},
+		{Name: "rag_overall", Type: field.TypeString, Default: ""},
+		{Name: "rag_schedule", Type: field.TypeString, Default: ""},
+		{Name: "rag_cost", Type: field.TypeString, Default: ""},
+		{Name: "rag_scope", Type: field.TypeString, Default: ""},
+		{Name: "narrative", Type: field.TypeString, Size: 2147483647, Default: ""},
+		{Name: "highlights", Type: field.TypeJSON, Nullable: true},
+		{Name: "risks", Type: field.TypeJSON, Nullable: true},
+		{Name: "milestones", Type: field.TypeJSON, Nullable: true},
+		{Name: "kpis", Type: field.TypeJSON, Nullable: true},
+		{Name: "financials", Type: field.TypeJSON, Nullable: true},
+		{Name: "suggested", Type: field.TypeJSON, Nullable: true},
+		{Name: "filled_at", Type: field.TypeTime, Nullable: true},
+		{Name: "client_visible", Type: field.TypeBool, Default: false},
+		{Name: "include_financials", Type: field.TypeBool, Default: false},
+		{Name: "shared_at", Type: field.TypeTime, Nullable: true},
+		{Name: "shared_by", Type: field.TypeUUID, Nullable: true},
+		{Name: "published_at", Type: field.TypeTime, Nullable: true},
+		{Name: "published_by", Type: field.TypeUUID, Nullable: true},
+		{Name: "created_by", Type: field.TypeUUID, Nullable: true},
+		{Name: "updated_by", Type: field.TypeUUID, Nullable: true},
+		{Name: "created_at", Type: field.TypeTime},
+		{Name: "updated_at", Type: field.TypeTime},
+	}
+	// ProjectStatusReportsTable holds the schema information for the "project_status_reports" table.
+	ProjectStatusReportsTable = &schema.Table{
+		Name:       "project_status_reports",
+		Columns:    ProjectStatusReportsColumns,
+		PrimaryKey: []*schema.Column{ProjectStatusReportsColumns[0]},
+		Indexes: []*schema.Index{
+			{
+				Name:    "projectstatusreport_period",
+				Unique:  true,
+				Columns: []*schema.Column{ProjectStatusReportsColumns[1], ProjectStatusReportsColumns[2], ProjectStatusReportsColumns[4], ProjectStatusReportsColumns[5]},
+			},
+			{
+				Name:    "projectstatusreport_tenant_id_project_id_period_end",
+				Unique:  false,
+				Columns: []*schema.Column{ProjectStatusReportsColumns[1], ProjectStatusReportsColumns[2], ProjectStatusReportsColumns[5]},
+			},
+			{
+				Name:    "projectstatusreport_shared",
+				Unique:  false,
+				Columns: []*schema.Column{ProjectStatusReportsColumns[1], ProjectStatusReportsColumns[2], ProjectStatusReportsColumns[19], ProjectStatusReportsColumns[5]},
 			},
 		},
 	}
@@ -1335,6 +1540,7 @@ var (
 	}
 	// Tables holds all the tables in the schema.
 	Tables = []*schema.Table{
+		AiUsagesTable,
 		ActivitiesTable,
 		AttachmentsTable,
 		CommentsTable,
@@ -1347,8 +1553,13 @@ var (
 		ProjectsTable,
 		ProjectBaselinesTable,
 		ProjectChangeRequestsTable,
+		ProjectDecisionsTable,
+		ProjectDigestSendsTable,
+		ProjectGovernanceRolesTable,
 		ProjectMembersTable,
+		ProjectRaciEntriesTable,
 		ProjectRisksTable,
+		ProjectStatusReportsTable,
 		ProjectTemplatesTable,
 		ProjectsUsersTable,
 		QaCriteriaTable,
@@ -1377,6 +1588,9 @@ var (
 )
 
 func init() {
+	AiUsagesTable.Annotation = &entsql.Annotation{
+		Table: "ai_usages",
+	}
 	ActivitiesTable.ForeignKeys[0].RefTable = ProjectsTable
 	ActivitiesTable.ForeignKeys[1].RefTable = TasksTable
 	AttachmentsTable.ForeignKeys[0].RefTable = ProjectsTable
@@ -1396,9 +1610,24 @@ func init() {
 	ProjectChangeRequestsTable.Annotation = &entsql.Annotation{
 		Table: "project_change_requests",
 	}
+	ProjectDecisionsTable.Annotation = &entsql.Annotation{
+		Table: "project_decisions",
+	}
+	ProjectDigestSendsTable.Annotation = &entsql.Annotation{
+		Table: "project_digest_sends",
+	}
+	ProjectGovernanceRolesTable.Annotation = &entsql.Annotation{
+		Table: "project_governance_roles",
+	}
 	ProjectMembersTable.ForeignKeys[0].RefTable = ProjectsTable
+	ProjectRaciEntriesTable.Annotation = &entsql.Annotation{
+		Table: "project_raci_entries",
+	}
 	ProjectRisksTable.Annotation = &entsql.Annotation{
 		Table: "project_risks",
+	}
+	ProjectStatusReportsTable.Annotation = &entsql.Annotation{
+		Table: "project_status_reports",
 	}
 	ProjectTemplatesTable.Annotation = &entsql.Annotation{
 		Table: "project_templates",

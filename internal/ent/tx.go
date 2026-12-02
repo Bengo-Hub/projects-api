@@ -14,6 +14,8 @@ import (
 // Tx is a transactional client that is created by calling Client.Tx().
 type Tx struct {
 	config
+	// AIUsage is the client for interacting with the AIUsage builders.
+	AIUsage *AIUsageClient
 	// Activity is the client for interacting with the Activity builders.
 	Activity *ActivityClient
 	// Attachment is the client for interacting with the Attachment builders.
@@ -38,10 +40,20 @@ type Tx struct {
 	ProjectBaseline *ProjectBaselineClient
 	// ProjectChangeRequest is the client for interacting with the ProjectChangeRequest builders.
 	ProjectChangeRequest *ProjectChangeRequestClient
+	// ProjectDecision is the client for interacting with the ProjectDecision builders.
+	ProjectDecision *ProjectDecisionClient
+	// ProjectDigestSend is the client for interacting with the ProjectDigestSend builders.
+	ProjectDigestSend *ProjectDigestSendClient
+	// ProjectGovernanceRole is the client for interacting with the ProjectGovernanceRole builders.
+	ProjectGovernanceRole *ProjectGovernanceRoleClient
 	// ProjectMember is the client for interacting with the ProjectMember builders.
 	ProjectMember *ProjectMemberClient
+	// ProjectRACIEntry is the client for interacting with the ProjectRACIEntry builders.
+	ProjectRACIEntry *ProjectRACIEntryClient
 	// ProjectRisk is the client for interacting with the ProjectRisk builders.
 	ProjectRisk *ProjectRiskClient
+	// ProjectStatusReport is the client for interacting with the ProjectStatusReport builders.
+	ProjectStatusReport *ProjectStatusReportClient
 	// ProjectTemplate is the client for interacting with the ProjectTemplate builders.
 	ProjectTemplate *ProjectTemplateClient
 	// ProjectsUser is the client for interacting with the ProjectsUser builders.
@@ -221,6 +233,7 @@ func (tx *Tx) Client() *Client {
 }
 
 func (tx *Tx) init() {
+	tx.AIUsage = NewAIUsageClient(tx.config)
 	tx.Activity = NewActivityClient(tx.config)
 	tx.Attachment = NewAttachmentClient(tx.config)
 	tx.Comment = NewCommentClient(tx.config)
@@ -233,8 +246,13 @@ func (tx *Tx) init() {
 	tx.Project = NewProjectClient(tx.config)
 	tx.ProjectBaseline = NewProjectBaselineClient(tx.config)
 	tx.ProjectChangeRequest = NewProjectChangeRequestClient(tx.config)
+	tx.ProjectDecision = NewProjectDecisionClient(tx.config)
+	tx.ProjectDigestSend = NewProjectDigestSendClient(tx.config)
+	tx.ProjectGovernanceRole = NewProjectGovernanceRoleClient(tx.config)
 	tx.ProjectMember = NewProjectMemberClient(tx.config)
+	tx.ProjectRACIEntry = NewProjectRACIEntryClient(tx.config)
 	tx.ProjectRisk = NewProjectRiskClient(tx.config)
+	tx.ProjectStatusReport = NewProjectStatusReportClient(tx.config)
 	tx.ProjectTemplate = NewProjectTemplateClient(tx.config)
 	tx.ProjectsUser = NewProjectsUserClient(tx.config)
 	tx.QACriterion = NewQACriterionClient(tx.config)
@@ -268,7 +286,7 @@ func (tx *Tx) init() {
 // of them in order to commit or rollback the transaction.
 //
 // If a closed transaction is embedded in one of the generated entities, and the entity
-// applies a query, for example: Activity.QueryXXX(), the query will be executed
+// applies a query, for example: AIUsage.QueryXXX(), the query will be executed
 // through the driver which created this transaction.
 //
 // Note that txDriver is not goroutine safe.

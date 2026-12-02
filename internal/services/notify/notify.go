@@ -76,6 +76,9 @@ type Notice struct {
 	ActionPath string
 	// Extra holds event-specific fields (status_changed: from_status, to_status).
 	Extra map[string]any
+	// AggregateID is the event's aggregate when it is neither the task nor the project (a tender's
+	// notices, which have no project yet).
+	AggregateID uuid.UUID
 }
 
 type orgKey struct{}
@@ -130,8 +133,11 @@ func Write(ctx context.Context, tx *ent.Tx, eventType string, n Notice, recipien
 	return nil
 }
 
-// aggregate is the event's aggregate: the task, else the project.
+// aggregate is the event's aggregate: AggregateID when set, else the task, else the project.
 func (n Notice) aggregate() uuid.UUID {
+	if n.AggregateID != uuid.Nil {
+		return n.AggregateID
+	}
 	if n.TaskID != uuid.Nil {
 		return n.TaskID
 	}
@@ -156,6 +162,9 @@ func (n Notice) payload(recipientUserID, email, name string) map[string]any {
 	}
 	if n.TaskID != uuid.Nil {
 		out["task_id"] = n.TaskID.String()
+	}
+	if n.ProjectID == uuid.Nil {
+		out["project_id"] = ""
 	}
 	for k, v := range n.Extra {
 		out[k] = v

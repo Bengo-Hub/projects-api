@@ -13,6 +13,7 @@ import (
 	"entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"github.com/bengobox/projects-service/internal/ent/activity"
+	"github.com/bengobox/projects-service/internal/ent/aiusage"
 	"github.com/bengobox/projects-service/internal/ent/attachment"
 	"github.com/bengobox/projects-service/internal/ent/comment"
 	"github.com/bengobox/projects-service/internal/ent/documentsequence"
@@ -24,8 +25,13 @@ import (
 	"github.com/bengobox/projects-service/internal/ent/project"
 	"github.com/bengobox/projects-service/internal/ent/projectbaseline"
 	"github.com/bengobox/projects-service/internal/ent/projectchangerequest"
+	"github.com/bengobox/projects-service/internal/ent/projectdecision"
+	"github.com/bengobox/projects-service/internal/ent/projectdigestsend"
+	"github.com/bengobox/projects-service/internal/ent/projectgovernancerole"
 	"github.com/bengobox/projects-service/internal/ent/projectmember"
+	"github.com/bengobox/projects-service/internal/ent/projectracientry"
 	"github.com/bengobox/projects-service/internal/ent/projectrisk"
+	"github.com/bengobox/projects-service/internal/ent/projectstatusreport"
 	"github.com/bengobox/projects-service/internal/ent/projectsuser"
 	"github.com/bengobox/projects-service/internal/ent/projecttemplate"
 	"github.com/bengobox/projects-service/internal/ent/qacriterion"
@@ -110,6 +116,7 @@ var (
 func checkColumn(table, column string) error {
 	initCheck.Do(func() {
 		columnCheck = sql.NewColumnCheck(map[string]func(string) bool{
+			aiusage.Table:               aiusage.ValidColumn,
 			activity.Table:              activity.ValidColumn,
 			attachment.Table:            attachment.ValidColumn,
 			comment.Table:               comment.ValidColumn,
@@ -122,8 +129,13 @@ func checkColumn(table, column string) error {
 			project.Table:               project.ValidColumn,
 			projectbaseline.Table:       projectbaseline.ValidColumn,
 			projectchangerequest.Table:  projectchangerequest.ValidColumn,
+			projectdecision.Table:       projectdecision.ValidColumn,
+			projectdigestsend.Table:     projectdigestsend.ValidColumn,
+			projectgovernancerole.Table: projectgovernancerole.ValidColumn,
 			projectmember.Table:         projectmember.ValidColumn,
+			projectracientry.Table:      projectracientry.ValidColumn,
 			projectrisk.Table:           projectrisk.ValidColumn,
+			projectstatusreport.Table:   projectstatusreport.ValidColumn,
 			projecttemplate.Table:       projecttemplate.ValidColumn,
 			projectsuser.Table:          projectsuser.ValidColumn,
 			qacriterion.Table:           qacriterion.ValidColumn,

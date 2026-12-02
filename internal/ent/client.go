@@ -17,6 +17,7 @@ import (
 	"entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"github.com/bengobox/projects-service/internal/ent/activity"
+	"github.com/bengobox/projects-service/internal/ent/aiusage"
 	"github.com/bengobox/projects-service/internal/ent/attachment"
 	"github.com/bengobox/projects-service/internal/ent/comment"
 	"github.com/bengobox/projects-service/internal/ent/documentsequence"
@@ -28,8 +29,13 @@ import (
 	"github.com/bengobox/projects-service/internal/ent/project"
 	"github.com/bengobox/projects-service/internal/ent/projectbaseline"
 	"github.com/bengobox/projects-service/internal/ent/projectchangerequest"
+	"github.com/bengobox/projects-service/internal/ent/projectdecision"
+	"github.com/bengobox/projects-service/internal/ent/projectdigestsend"
+	"github.com/bengobox/projects-service/internal/ent/projectgovernancerole"
 	"github.com/bengobox/projects-service/internal/ent/projectmember"
+	"github.com/bengobox/projects-service/internal/ent/projectracientry"
 	"github.com/bengobox/projects-service/internal/ent/projectrisk"
+	"github.com/bengobox/projects-service/internal/ent/projectstatusreport"
 	"github.com/bengobox/projects-service/internal/ent/projectsuser"
 	"github.com/bengobox/projects-service/internal/ent/projecttemplate"
 	"github.com/bengobox/projects-service/internal/ent/qacriterion"
@@ -63,6 +69,8 @@ type Client struct {
 	config
 	// Schema is the client for creating, migrating and dropping schema.
 	Schema *migrate.Schema
+	// AIUsage is the client for interacting with the AIUsage builders.
+	AIUsage *AIUsageClient
 	// Activity is the client for interacting with the Activity builders.
 	Activity *ActivityClient
 	// Attachment is the client for interacting with the Attachment builders.
@@ -87,10 +95,20 @@ type Client struct {
 	ProjectBaseline *ProjectBaselineClient
 	// ProjectChangeRequest is the client for interacting with the ProjectChangeRequest builders.
 	ProjectChangeRequest *ProjectChangeRequestClient
+	// ProjectDecision is the client for interacting with the ProjectDecision builders.
+	ProjectDecision *ProjectDecisionClient
+	// ProjectDigestSend is the client for interacting with the ProjectDigestSend builders.
+	ProjectDigestSend *ProjectDigestSendClient
+	// ProjectGovernanceRole is the client for interacting with the ProjectGovernanceRole builders.
+	ProjectGovernanceRole *ProjectGovernanceRoleClient
 	// ProjectMember is the client for interacting with the ProjectMember builders.
 	ProjectMember *ProjectMemberClient
+	// ProjectRACIEntry is the client for interacting with the ProjectRACIEntry builders.
+	ProjectRACIEntry *ProjectRACIEntryClient
 	// ProjectRisk is the client for interacting with the ProjectRisk builders.
 	ProjectRisk *ProjectRiskClient
+	// ProjectStatusReport is the client for interacting with the ProjectStatusReport builders.
+	ProjectStatusReport *ProjectStatusReportClient
 	// ProjectTemplate is the client for interacting with the ProjectTemplate builders.
 	ProjectTemplate *ProjectTemplateClient
 	// ProjectsUser is the client for interacting with the ProjectsUser builders.
@@ -150,6 +168,7 @@ func NewClient(opts ...Option) *Client {
 
 func (c *Client) init() {
 	c.Schema = migrate.NewSchema(c.driver)
+	c.AIUsage = NewAIUsageClient(c.config)
 	c.Activity = NewActivityClient(c.config)
 	c.Attachment = NewAttachmentClient(c.config)
 	c.Comment = NewCommentClient(c.config)
@@ -162,8 +181,13 @@ func (c *Client) init() {
 	c.Project = NewProjectClient(c.config)
 	c.ProjectBaseline = NewProjectBaselineClient(c.config)
 	c.ProjectChangeRequest = NewProjectChangeRequestClient(c.config)
+	c.ProjectDecision = NewProjectDecisionClient(c.config)
+	c.ProjectDigestSend = NewProjectDigestSendClient(c.config)
+	c.ProjectGovernanceRole = NewProjectGovernanceRoleClient(c.config)
 	c.ProjectMember = NewProjectMemberClient(c.config)
+	c.ProjectRACIEntry = NewProjectRACIEntryClient(c.config)
 	c.ProjectRisk = NewProjectRiskClient(c.config)
+	c.ProjectStatusReport = NewProjectStatusReportClient(c.config)
 	c.ProjectTemplate = NewProjectTemplateClient(c.config)
 	c.ProjectsUser = NewProjectsUserClient(c.config)
 	c.QACriterion = NewQACriterionClient(c.config)
@@ -280,6 +304,7 @@ func (c *Client) Tx(ctx context.Context) (*Tx, error) {
 	return &Tx{
 		ctx:                   ctx,
 		config:                cfg,
+		AIUsage:               NewAIUsageClient(cfg),
 		Activity:              NewActivityClient(cfg),
 		Attachment:            NewAttachmentClient(cfg),
 		Comment:               NewCommentClient(cfg),
@@ -292,8 +317,13 @@ func (c *Client) Tx(ctx context.Context) (*Tx, error) {
 		Project:               NewProjectClient(cfg),
 		ProjectBaseline:       NewProjectBaselineClient(cfg),
 		ProjectChangeRequest:  NewProjectChangeRequestClient(cfg),
+		ProjectDecision:       NewProjectDecisionClient(cfg),
+		ProjectDigestSend:     NewProjectDigestSendClient(cfg),
+		ProjectGovernanceRole: NewProjectGovernanceRoleClient(cfg),
 		ProjectMember:         NewProjectMemberClient(cfg),
+		ProjectRACIEntry:      NewProjectRACIEntryClient(cfg),
 		ProjectRisk:           NewProjectRiskClient(cfg),
+		ProjectStatusReport:   NewProjectStatusReportClient(cfg),
 		ProjectTemplate:       NewProjectTemplateClient(cfg),
 		ProjectsUser:          NewProjectsUserClient(cfg),
 		QACriterion:           NewQACriterionClient(cfg),
@@ -337,6 +367,7 @@ func (c *Client) BeginTx(ctx context.Context, opts *sql.TxOptions) (*Tx, error) 
 	return &Tx{
 		ctx:                   ctx,
 		config:                cfg,
+		AIUsage:               NewAIUsageClient(cfg),
 		Activity:              NewActivityClient(cfg),
 		Attachment:            NewAttachmentClient(cfg),
 		Comment:               NewCommentClient(cfg),
@@ -349,8 +380,13 @@ func (c *Client) BeginTx(ctx context.Context, opts *sql.TxOptions) (*Tx, error) 
 		Project:               NewProjectClient(cfg),
 		ProjectBaseline:       NewProjectBaselineClient(cfg),
 		ProjectChangeRequest:  NewProjectChangeRequestClient(cfg),
+		ProjectDecision:       NewProjectDecisionClient(cfg),
+		ProjectDigestSend:     NewProjectDigestSendClient(cfg),
+		ProjectGovernanceRole: NewProjectGovernanceRoleClient(cfg),
 		ProjectMember:         NewProjectMemberClient(cfg),
+		ProjectRACIEntry:      NewProjectRACIEntryClient(cfg),
 		ProjectRisk:           NewProjectRiskClient(cfg),
+		ProjectStatusReport:   NewProjectStatusReportClient(cfg),
 		ProjectTemplate:       NewProjectTemplateClient(cfg),
 		ProjectsUser:          NewProjectsUserClient(cfg),
 		QACriterion:           NewQACriterionClient(cfg),
@@ -381,7 +417,7 @@ func (c *Client) BeginTx(ctx context.Context, opts *sql.TxOptions) (*Tx, error) 
 // Debug returns a new debug-client. It's used to get verbose logging on specific operations.
 //
 //	client.Debug().
-//		Activity.
+//		AIUsage.
 //		Query().
 //		Count(ctx)
 func (c *Client) Debug() *Client {
@@ -404,15 +440,16 @@ func (c *Client) Close() error {
 // In order to add hooks to a specific client, call: `client.Node.Use(...)`.
 func (c *Client) Use(hooks ...Hook) {
 	for _, n := range []interface{ Use(...Hook) }{
-		c.Activity, c.Attachment, c.Comment, c.DocumentSequence, c.FieldKey,
+		c.AIUsage, c.Activity, c.Attachment, c.Comment, c.DocumentSequence, c.FieldKey,
 		c.FieldKeyAudit, c.Milestone, c.OutboxEvent, c.Permission, c.Project,
-		c.ProjectBaseline, c.ProjectChangeRequest, c.ProjectMember, c.ProjectRisk,
-		c.ProjectTemplate, c.ProjectsUser, c.QACriterion, c.QADefect, c.QAInvite,
-		c.QAResult, c.QASession, c.QATemplate, c.RBACAuditLog, c.Role,
-		c.RolePermission, c.Task, c.TaskAssignee, c.TaskDependency, c.TenantSetting,
-		c.Tender, c.TenderCommittee, c.TenderCommitteeMember, c.TenderDocument,
-		c.TenderEvaluation, c.TenderMeeting, c.TenderSection, c.TenderSubmission,
-		c.UserRoleAssignment,
+		c.ProjectBaseline, c.ProjectChangeRequest, c.ProjectDecision,
+		c.ProjectDigestSend, c.ProjectGovernanceRole, c.ProjectMember,
+		c.ProjectRACIEntry, c.ProjectRisk, c.ProjectStatusReport, c.ProjectTemplate,
+		c.ProjectsUser, c.QACriterion, c.QADefect, c.QAInvite, c.QAResult, c.QASession,
+		c.QATemplate, c.RBACAuditLog, c.Role, c.RolePermission, c.Task, c.TaskAssignee,
+		c.TaskDependency, c.TenantSetting, c.Tender, c.TenderCommittee,
+		c.TenderCommitteeMember, c.TenderDocument, c.TenderEvaluation, c.TenderMeeting,
+		c.TenderSection, c.TenderSubmission, c.UserRoleAssignment,
 	} {
 		n.Use(hooks...)
 	}
@@ -422,15 +459,16 @@ func (c *Client) Use(hooks ...Hook) {
 // In order to add interceptors to a specific client, call: `client.Node.Intercept(...)`.
 func (c *Client) Intercept(interceptors ...Interceptor) {
 	for _, n := range []interface{ Intercept(...Interceptor) }{
-		c.Activity, c.Attachment, c.Comment, c.DocumentSequence, c.FieldKey,
+		c.AIUsage, c.Activity, c.Attachment, c.Comment, c.DocumentSequence, c.FieldKey,
 		c.FieldKeyAudit, c.Milestone, c.OutboxEvent, c.Permission, c.Project,
-		c.ProjectBaseline, c.ProjectChangeRequest, c.ProjectMember, c.ProjectRisk,
-		c.ProjectTemplate, c.ProjectsUser, c.QACriterion, c.QADefect, c.QAInvite,
-		c.QAResult, c.QASession, c.QATemplate, c.RBACAuditLog, c.Role,
-		c.RolePermission, c.Task, c.TaskAssignee, c.TaskDependency, c.TenantSetting,
-		c.Tender, c.TenderCommittee, c.TenderCommitteeMember, c.TenderDocument,
-		c.TenderEvaluation, c.TenderMeeting, c.TenderSection, c.TenderSubmission,
-		c.UserRoleAssignment,
+		c.ProjectBaseline, c.ProjectChangeRequest, c.ProjectDecision,
+		c.ProjectDigestSend, c.ProjectGovernanceRole, c.ProjectMember,
+		c.ProjectRACIEntry, c.ProjectRisk, c.ProjectStatusReport, c.ProjectTemplate,
+		c.ProjectsUser, c.QACriterion, c.QADefect, c.QAInvite, c.QAResult, c.QASession,
+		c.QATemplate, c.RBACAuditLog, c.Role, c.RolePermission, c.Task, c.TaskAssignee,
+		c.TaskDependency, c.TenantSetting, c.Tender, c.TenderCommittee,
+		c.TenderCommitteeMember, c.TenderDocument, c.TenderEvaluation, c.TenderMeeting,
+		c.TenderSection, c.TenderSubmission, c.UserRoleAssignment,
 	} {
 		n.Intercept(interceptors...)
 	}
@@ -439,6 +477,8 @@ func (c *Client) Intercept(interceptors ...Interceptor) {
 // Mutate implements the ent.Mutator interface.
 func (c *Client) Mutate(ctx context.Context, m Mutation) (Value, error) {
 	switch m := m.(type) {
+	case *AIUsageMutation:
+		return c.AIUsage.mutate(ctx, m)
 	case *ActivityMutation:
 		return c.Activity.mutate(ctx, m)
 	case *AttachmentMutation:
@@ -463,10 +503,20 @@ func (c *Client) Mutate(ctx context.Context, m Mutation) (Value, error) {
 		return c.ProjectBaseline.mutate(ctx, m)
 	case *ProjectChangeRequestMutation:
 		return c.ProjectChangeRequest.mutate(ctx, m)
+	case *ProjectDecisionMutation:
+		return c.ProjectDecision.mutate(ctx, m)
+	case *ProjectDigestSendMutation:
+		return c.ProjectDigestSend.mutate(ctx, m)
+	case *ProjectGovernanceRoleMutation:
+		return c.ProjectGovernanceRole.mutate(ctx, m)
 	case *ProjectMemberMutation:
 		return c.ProjectMember.mutate(ctx, m)
+	case *ProjectRACIEntryMutation:
+		return c.ProjectRACIEntry.mutate(ctx, m)
 	case *ProjectRiskMutation:
 		return c.ProjectRisk.mutate(ctx, m)
+	case *ProjectStatusReportMutation:
+		return c.ProjectStatusReport.mutate(ctx, m)
 	case *ProjectTemplateMutation:
 		return c.ProjectTemplate.mutate(ctx, m)
 	case *ProjectsUserMutation:
@@ -517,6 +567,139 @@ func (c *Client) Mutate(ctx context.Context, m Mutation) (Value, error) {
 		return c.UserRoleAssignment.mutate(ctx, m)
 	default:
 		return nil, fmt.Errorf("ent: unknown mutation type %T", m)
+	}
+}
+
+// AIUsageClient is a client for the AIUsage schema.
+type AIUsageClient struct {
+	config
+}
+
+// NewAIUsageClient returns a client for the AIUsage from the given config.
+func NewAIUsageClient(c config) *AIUsageClient {
+	return &AIUsageClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `aiusage.Hooks(f(g(h())))`.
+func (c *AIUsageClient) Use(hooks ...Hook) {
+	c.hooks.AIUsage = append(c.hooks.AIUsage, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `aiusage.Intercept(f(g(h())))`.
+func (c *AIUsageClient) Intercept(interceptors ...Interceptor) {
+	c.inters.AIUsage = append(c.inters.AIUsage, interceptors...)
+}
+
+// Create returns a builder for creating a AIUsage entity.
+func (c *AIUsageClient) Create() *AIUsageCreate {
+	mutation := newAIUsageMutation(c.config, OpCreate)
+	return &AIUsageCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of AIUsage entities.
+func (c *AIUsageClient) CreateBulk(builders ...*AIUsageCreate) *AIUsageCreateBulk {
+	return &AIUsageCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *AIUsageClient) MapCreateBulk(slice any, setFunc func(*AIUsageCreate, int)) *AIUsageCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &AIUsageCreateBulk{err: fmt.Errorf("calling to AIUsageClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*AIUsageCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &AIUsageCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for AIUsage.
+func (c *AIUsageClient) Update() *AIUsageUpdate {
+	mutation := newAIUsageMutation(c.config, OpUpdate)
+	return &AIUsageUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *AIUsageClient) UpdateOne(au *AIUsage) *AIUsageUpdateOne {
+	mutation := newAIUsageMutation(c.config, OpUpdateOne, withAIUsage(au))
+	return &AIUsageUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *AIUsageClient) UpdateOneID(id uuid.UUID) *AIUsageUpdateOne {
+	mutation := newAIUsageMutation(c.config, OpUpdateOne, withAIUsageID(id))
+	return &AIUsageUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for AIUsage.
+func (c *AIUsageClient) Delete() *AIUsageDelete {
+	mutation := newAIUsageMutation(c.config, OpDelete)
+	return &AIUsageDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *AIUsageClient) DeleteOne(au *AIUsage) *AIUsageDeleteOne {
+	return c.DeleteOneID(au.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *AIUsageClient) DeleteOneID(id uuid.UUID) *AIUsageDeleteOne {
+	builder := c.Delete().Where(aiusage.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &AIUsageDeleteOne{builder}
+}
+
+// Query returns a query builder for AIUsage.
+func (c *AIUsageClient) Query() *AIUsageQuery {
+	return &AIUsageQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeAIUsage},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a AIUsage entity by its id.
+func (c *AIUsageClient) Get(ctx context.Context, id uuid.UUID) (*AIUsage, error) {
+	return c.Query().Where(aiusage.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *AIUsageClient) GetX(ctx context.Context, id uuid.UUID) *AIUsage {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// Hooks returns the client hooks.
+func (c *AIUsageClient) Hooks() []Hook {
+	return c.hooks.AIUsage
+}
+
+// Interceptors returns the client interceptors.
+func (c *AIUsageClient) Interceptors() []Interceptor {
+	return c.inters.AIUsage
+}
+
+func (c *AIUsageClient) mutate(ctx context.Context, m *AIUsageMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&AIUsageCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&AIUsageUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&AIUsageUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&AIUsageDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown AIUsage mutation op: %q", m.Op())
 	}
 }
 
@@ -2356,6 +2539,405 @@ func (c *ProjectChangeRequestClient) mutate(ctx context.Context, m *ProjectChang
 	}
 }
 
+// ProjectDecisionClient is a client for the ProjectDecision schema.
+type ProjectDecisionClient struct {
+	config
+}
+
+// NewProjectDecisionClient returns a client for the ProjectDecision from the given config.
+func NewProjectDecisionClient(c config) *ProjectDecisionClient {
+	return &ProjectDecisionClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `projectdecision.Hooks(f(g(h())))`.
+func (c *ProjectDecisionClient) Use(hooks ...Hook) {
+	c.hooks.ProjectDecision = append(c.hooks.ProjectDecision, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `projectdecision.Intercept(f(g(h())))`.
+func (c *ProjectDecisionClient) Intercept(interceptors ...Interceptor) {
+	c.inters.ProjectDecision = append(c.inters.ProjectDecision, interceptors...)
+}
+
+// Create returns a builder for creating a ProjectDecision entity.
+func (c *ProjectDecisionClient) Create() *ProjectDecisionCreate {
+	mutation := newProjectDecisionMutation(c.config, OpCreate)
+	return &ProjectDecisionCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of ProjectDecision entities.
+func (c *ProjectDecisionClient) CreateBulk(builders ...*ProjectDecisionCreate) *ProjectDecisionCreateBulk {
+	return &ProjectDecisionCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *ProjectDecisionClient) MapCreateBulk(slice any, setFunc func(*ProjectDecisionCreate, int)) *ProjectDecisionCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &ProjectDecisionCreateBulk{err: fmt.Errorf("calling to ProjectDecisionClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*ProjectDecisionCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &ProjectDecisionCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for ProjectDecision.
+func (c *ProjectDecisionClient) Update() *ProjectDecisionUpdate {
+	mutation := newProjectDecisionMutation(c.config, OpUpdate)
+	return &ProjectDecisionUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *ProjectDecisionClient) UpdateOne(pd *ProjectDecision) *ProjectDecisionUpdateOne {
+	mutation := newProjectDecisionMutation(c.config, OpUpdateOne, withProjectDecision(pd))
+	return &ProjectDecisionUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *ProjectDecisionClient) UpdateOneID(id uuid.UUID) *ProjectDecisionUpdateOne {
+	mutation := newProjectDecisionMutation(c.config, OpUpdateOne, withProjectDecisionID(id))
+	return &ProjectDecisionUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for ProjectDecision.
+func (c *ProjectDecisionClient) Delete() *ProjectDecisionDelete {
+	mutation := newProjectDecisionMutation(c.config, OpDelete)
+	return &ProjectDecisionDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *ProjectDecisionClient) DeleteOne(pd *ProjectDecision) *ProjectDecisionDeleteOne {
+	return c.DeleteOneID(pd.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *ProjectDecisionClient) DeleteOneID(id uuid.UUID) *ProjectDecisionDeleteOne {
+	builder := c.Delete().Where(projectdecision.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &ProjectDecisionDeleteOne{builder}
+}
+
+// Query returns a query builder for ProjectDecision.
+func (c *ProjectDecisionClient) Query() *ProjectDecisionQuery {
+	return &ProjectDecisionQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeProjectDecision},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a ProjectDecision entity by its id.
+func (c *ProjectDecisionClient) Get(ctx context.Context, id uuid.UUID) (*ProjectDecision, error) {
+	return c.Query().Where(projectdecision.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *ProjectDecisionClient) GetX(ctx context.Context, id uuid.UUID) *ProjectDecision {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// Hooks returns the client hooks.
+func (c *ProjectDecisionClient) Hooks() []Hook {
+	return c.hooks.ProjectDecision
+}
+
+// Interceptors returns the client interceptors.
+func (c *ProjectDecisionClient) Interceptors() []Interceptor {
+	return c.inters.ProjectDecision
+}
+
+func (c *ProjectDecisionClient) mutate(ctx context.Context, m *ProjectDecisionMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&ProjectDecisionCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&ProjectDecisionUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&ProjectDecisionUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&ProjectDecisionDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown ProjectDecision mutation op: %q", m.Op())
+	}
+}
+
+// ProjectDigestSendClient is a client for the ProjectDigestSend schema.
+type ProjectDigestSendClient struct {
+	config
+}
+
+// NewProjectDigestSendClient returns a client for the ProjectDigestSend from the given config.
+func NewProjectDigestSendClient(c config) *ProjectDigestSendClient {
+	return &ProjectDigestSendClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `projectdigestsend.Hooks(f(g(h())))`.
+func (c *ProjectDigestSendClient) Use(hooks ...Hook) {
+	c.hooks.ProjectDigestSend = append(c.hooks.ProjectDigestSend, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `projectdigestsend.Intercept(f(g(h())))`.
+func (c *ProjectDigestSendClient) Intercept(interceptors ...Interceptor) {
+	c.inters.ProjectDigestSend = append(c.inters.ProjectDigestSend, interceptors...)
+}
+
+// Create returns a builder for creating a ProjectDigestSend entity.
+func (c *ProjectDigestSendClient) Create() *ProjectDigestSendCreate {
+	mutation := newProjectDigestSendMutation(c.config, OpCreate)
+	return &ProjectDigestSendCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of ProjectDigestSend entities.
+func (c *ProjectDigestSendClient) CreateBulk(builders ...*ProjectDigestSendCreate) *ProjectDigestSendCreateBulk {
+	return &ProjectDigestSendCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *ProjectDigestSendClient) MapCreateBulk(slice any, setFunc func(*ProjectDigestSendCreate, int)) *ProjectDigestSendCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &ProjectDigestSendCreateBulk{err: fmt.Errorf("calling to ProjectDigestSendClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*ProjectDigestSendCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &ProjectDigestSendCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for ProjectDigestSend.
+func (c *ProjectDigestSendClient) Update() *ProjectDigestSendUpdate {
+	mutation := newProjectDigestSendMutation(c.config, OpUpdate)
+	return &ProjectDigestSendUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *ProjectDigestSendClient) UpdateOne(pds *ProjectDigestSend) *ProjectDigestSendUpdateOne {
+	mutation := newProjectDigestSendMutation(c.config, OpUpdateOne, withProjectDigestSend(pds))
+	return &ProjectDigestSendUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *ProjectDigestSendClient) UpdateOneID(id uuid.UUID) *ProjectDigestSendUpdateOne {
+	mutation := newProjectDigestSendMutation(c.config, OpUpdateOne, withProjectDigestSendID(id))
+	return &ProjectDigestSendUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for ProjectDigestSend.
+func (c *ProjectDigestSendClient) Delete() *ProjectDigestSendDelete {
+	mutation := newProjectDigestSendMutation(c.config, OpDelete)
+	return &ProjectDigestSendDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *ProjectDigestSendClient) DeleteOne(pds *ProjectDigestSend) *ProjectDigestSendDeleteOne {
+	return c.DeleteOneID(pds.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *ProjectDigestSendClient) DeleteOneID(id uuid.UUID) *ProjectDigestSendDeleteOne {
+	builder := c.Delete().Where(projectdigestsend.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &ProjectDigestSendDeleteOne{builder}
+}
+
+// Query returns a query builder for ProjectDigestSend.
+func (c *ProjectDigestSendClient) Query() *ProjectDigestSendQuery {
+	return &ProjectDigestSendQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeProjectDigestSend},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a ProjectDigestSend entity by its id.
+func (c *ProjectDigestSendClient) Get(ctx context.Context, id uuid.UUID) (*ProjectDigestSend, error) {
+	return c.Query().Where(projectdigestsend.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *ProjectDigestSendClient) GetX(ctx context.Context, id uuid.UUID) *ProjectDigestSend {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// Hooks returns the client hooks.
+func (c *ProjectDigestSendClient) Hooks() []Hook {
+	return c.hooks.ProjectDigestSend
+}
+
+// Interceptors returns the client interceptors.
+func (c *ProjectDigestSendClient) Interceptors() []Interceptor {
+	return c.inters.ProjectDigestSend
+}
+
+func (c *ProjectDigestSendClient) mutate(ctx context.Context, m *ProjectDigestSendMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&ProjectDigestSendCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&ProjectDigestSendUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&ProjectDigestSendUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&ProjectDigestSendDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown ProjectDigestSend mutation op: %q", m.Op())
+	}
+}
+
+// ProjectGovernanceRoleClient is a client for the ProjectGovernanceRole schema.
+type ProjectGovernanceRoleClient struct {
+	config
+}
+
+// NewProjectGovernanceRoleClient returns a client for the ProjectGovernanceRole from the given config.
+func NewProjectGovernanceRoleClient(c config) *ProjectGovernanceRoleClient {
+	return &ProjectGovernanceRoleClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `projectgovernancerole.Hooks(f(g(h())))`.
+func (c *ProjectGovernanceRoleClient) Use(hooks ...Hook) {
+	c.hooks.ProjectGovernanceRole = append(c.hooks.ProjectGovernanceRole, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `projectgovernancerole.Intercept(f(g(h())))`.
+func (c *ProjectGovernanceRoleClient) Intercept(interceptors ...Interceptor) {
+	c.inters.ProjectGovernanceRole = append(c.inters.ProjectGovernanceRole, interceptors...)
+}
+
+// Create returns a builder for creating a ProjectGovernanceRole entity.
+func (c *ProjectGovernanceRoleClient) Create() *ProjectGovernanceRoleCreate {
+	mutation := newProjectGovernanceRoleMutation(c.config, OpCreate)
+	return &ProjectGovernanceRoleCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of ProjectGovernanceRole entities.
+func (c *ProjectGovernanceRoleClient) CreateBulk(builders ...*ProjectGovernanceRoleCreate) *ProjectGovernanceRoleCreateBulk {
+	return &ProjectGovernanceRoleCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *ProjectGovernanceRoleClient) MapCreateBulk(slice any, setFunc func(*ProjectGovernanceRoleCreate, int)) *ProjectGovernanceRoleCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &ProjectGovernanceRoleCreateBulk{err: fmt.Errorf("calling to ProjectGovernanceRoleClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*ProjectGovernanceRoleCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &ProjectGovernanceRoleCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for ProjectGovernanceRole.
+func (c *ProjectGovernanceRoleClient) Update() *ProjectGovernanceRoleUpdate {
+	mutation := newProjectGovernanceRoleMutation(c.config, OpUpdate)
+	return &ProjectGovernanceRoleUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *ProjectGovernanceRoleClient) UpdateOne(pgr *ProjectGovernanceRole) *ProjectGovernanceRoleUpdateOne {
+	mutation := newProjectGovernanceRoleMutation(c.config, OpUpdateOne, withProjectGovernanceRole(pgr))
+	return &ProjectGovernanceRoleUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *ProjectGovernanceRoleClient) UpdateOneID(id uuid.UUID) *ProjectGovernanceRoleUpdateOne {
+	mutation := newProjectGovernanceRoleMutation(c.config, OpUpdateOne, withProjectGovernanceRoleID(id))
+	return &ProjectGovernanceRoleUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for ProjectGovernanceRole.
+func (c *ProjectGovernanceRoleClient) Delete() *ProjectGovernanceRoleDelete {
+	mutation := newProjectGovernanceRoleMutation(c.config, OpDelete)
+	return &ProjectGovernanceRoleDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *ProjectGovernanceRoleClient) DeleteOne(pgr *ProjectGovernanceRole) *ProjectGovernanceRoleDeleteOne {
+	return c.DeleteOneID(pgr.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *ProjectGovernanceRoleClient) DeleteOneID(id uuid.UUID) *ProjectGovernanceRoleDeleteOne {
+	builder := c.Delete().Where(projectgovernancerole.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &ProjectGovernanceRoleDeleteOne{builder}
+}
+
+// Query returns a query builder for ProjectGovernanceRole.
+func (c *ProjectGovernanceRoleClient) Query() *ProjectGovernanceRoleQuery {
+	return &ProjectGovernanceRoleQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeProjectGovernanceRole},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a ProjectGovernanceRole entity by its id.
+func (c *ProjectGovernanceRoleClient) Get(ctx context.Context, id uuid.UUID) (*ProjectGovernanceRole, error) {
+	return c.Query().Where(projectgovernancerole.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *ProjectGovernanceRoleClient) GetX(ctx context.Context, id uuid.UUID) *ProjectGovernanceRole {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// Hooks returns the client hooks.
+func (c *ProjectGovernanceRoleClient) Hooks() []Hook {
+	return c.hooks.ProjectGovernanceRole
+}
+
+// Interceptors returns the client interceptors.
+func (c *ProjectGovernanceRoleClient) Interceptors() []Interceptor {
+	return c.inters.ProjectGovernanceRole
+}
+
+func (c *ProjectGovernanceRoleClient) mutate(ctx context.Context, m *ProjectGovernanceRoleMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&ProjectGovernanceRoleCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&ProjectGovernanceRoleUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&ProjectGovernanceRoleUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&ProjectGovernanceRoleDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown ProjectGovernanceRole mutation op: %q", m.Op())
+	}
+}
+
 // ProjectMemberClient is a client for the ProjectMember schema.
 type ProjectMemberClient struct {
 	config
@@ -2505,6 +3087,139 @@ func (c *ProjectMemberClient) mutate(ctx context.Context, m *ProjectMemberMutati
 	}
 }
 
+// ProjectRACIEntryClient is a client for the ProjectRACIEntry schema.
+type ProjectRACIEntryClient struct {
+	config
+}
+
+// NewProjectRACIEntryClient returns a client for the ProjectRACIEntry from the given config.
+func NewProjectRACIEntryClient(c config) *ProjectRACIEntryClient {
+	return &ProjectRACIEntryClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `projectracientry.Hooks(f(g(h())))`.
+func (c *ProjectRACIEntryClient) Use(hooks ...Hook) {
+	c.hooks.ProjectRACIEntry = append(c.hooks.ProjectRACIEntry, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `projectracientry.Intercept(f(g(h())))`.
+func (c *ProjectRACIEntryClient) Intercept(interceptors ...Interceptor) {
+	c.inters.ProjectRACIEntry = append(c.inters.ProjectRACIEntry, interceptors...)
+}
+
+// Create returns a builder for creating a ProjectRACIEntry entity.
+func (c *ProjectRACIEntryClient) Create() *ProjectRACIEntryCreate {
+	mutation := newProjectRACIEntryMutation(c.config, OpCreate)
+	return &ProjectRACIEntryCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of ProjectRACIEntry entities.
+func (c *ProjectRACIEntryClient) CreateBulk(builders ...*ProjectRACIEntryCreate) *ProjectRACIEntryCreateBulk {
+	return &ProjectRACIEntryCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *ProjectRACIEntryClient) MapCreateBulk(slice any, setFunc func(*ProjectRACIEntryCreate, int)) *ProjectRACIEntryCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &ProjectRACIEntryCreateBulk{err: fmt.Errorf("calling to ProjectRACIEntryClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*ProjectRACIEntryCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &ProjectRACIEntryCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for ProjectRACIEntry.
+func (c *ProjectRACIEntryClient) Update() *ProjectRACIEntryUpdate {
+	mutation := newProjectRACIEntryMutation(c.config, OpUpdate)
+	return &ProjectRACIEntryUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *ProjectRACIEntryClient) UpdateOne(pre *ProjectRACIEntry) *ProjectRACIEntryUpdateOne {
+	mutation := newProjectRACIEntryMutation(c.config, OpUpdateOne, withProjectRACIEntry(pre))
+	return &ProjectRACIEntryUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *ProjectRACIEntryClient) UpdateOneID(id uuid.UUID) *ProjectRACIEntryUpdateOne {
+	mutation := newProjectRACIEntryMutation(c.config, OpUpdateOne, withProjectRACIEntryID(id))
+	return &ProjectRACIEntryUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for ProjectRACIEntry.
+func (c *ProjectRACIEntryClient) Delete() *ProjectRACIEntryDelete {
+	mutation := newProjectRACIEntryMutation(c.config, OpDelete)
+	return &ProjectRACIEntryDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *ProjectRACIEntryClient) DeleteOne(pre *ProjectRACIEntry) *ProjectRACIEntryDeleteOne {
+	return c.DeleteOneID(pre.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *ProjectRACIEntryClient) DeleteOneID(id uuid.UUID) *ProjectRACIEntryDeleteOne {
+	builder := c.Delete().Where(projectracientry.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &ProjectRACIEntryDeleteOne{builder}
+}
+
+// Query returns a query builder for ProjectRACIEntry.
+func (c *ProjectRACIEntryClient) Query() *ProjectRACIEntryQuery {
+	return &ProjectRACIEntryQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeProjectRACIEntry},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a ProjectRACIEntry entity by its id.
+func (c *ProjectRACIEntryClient) Get(ctx context.Context, id uuid.UUID) (*ProjectRACIEntry, error) {
+	return c.Query().Where(projectracientry.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *ProjectRACIEntryClient) GetX(ctx context.Context, id uuid.UUID) *ProjectRACIEntry {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// Hooks returns the client hooks.
+func (c *ProjectRACIEntryClient) Hooks() []Hook {
+	return c.hooks.ProjectRACIEntry
+}
+
+// Interceptors returns the client interceptors.
+func (c *ProjectRACIEntryClient) Interceptors() []Interceptor {
+	return c.inters.ProjectRACIEntry
+}
+
+func (c *ProjectRACIEntryClient) mutate(ctx context.Context, m *ProjectRACIEntryMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&ProjectRACIEntryCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&ProjectRACIEntryUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&ProjectRACIEntryUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&ProjectRACIEntryDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown ProjectRACIEntry mutation op: %q", m.Op())
+	}
+}
+
 // ProjectRiskClient is a client for the ProjectRisk schema.
 type ProjectRiskClient struct {
 	config
@@ -2635,6 +3350,139 @@ func (c *ProjectRiskClient) mutate(ctx context.Context, m *ProjectRiskMutation) 
 		return (&ProjectRiskDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
 	default:
 		return nil, fmt.Errorf("ent: unknown ProjectRisk mutation op: %q", m.Op())
+	}
+}
+
+// ProjectStatusReportClient is a client for the ProjectStatusReport schema.
+type ProjectStatusReportClient struct {
+	config
+}
+
+// NewProjectStatusReportClient returns a client for the ProjectStatusReport from the given config.
+func NewProjectStatusReportClient(c config) *ProjectStatusReportClient {
+	return &ProjectStatusReportClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `projectstatusreport.Hooks(f(g(h())))`.
+func (c *ProjectStatusReportClient) Use(hooks ...Hook) {
+	c.hooks.ProjectStatusReport = append(c.hooks.ProjectStatusReport, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `projectstatusreport.Intercept(f(g(h())))`.
+func (c *ProjectStatusReportClient) Intercept(interceptors ...Interceptor) {
+	c.inters.ProjectStatusReport = append(c.inters.ProjectStatusReport, interceptors...)
+}
+
+// Create returns a builder for creating a ProjectStatusReport entity.
+func (c *ProjectStatusReportClient) Create() *ProjectStatusReportCreate {
+	mutation := newProjectStatusReportMutation(c.config, OpCreate)
+	return &ProjectStatusReportCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of ProjectStatusReport entities.
+func (c *ProjectStatusReportClient) CreateBulk(builders ...*ProjectStatusReportCreate) *ProjectStatusReportCreateBulk {
+	return &ProjectStatusReportCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *ProjectStatusReportClient) MapCreateBulk(slice any, setFunc func(*ProjectStatusReportCreate, int)) *ProjectStatusReportCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &ProjectStatusReportCreateBulk{err: fmt.Errorf("calling to ProjectStatusReportClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*ProjectStatusReportCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &ProjectStatusReportCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for ProjectStatusReport.
+func (c *ProjectStatusReportClient) Update() *ProjectStatusReportUpdate {
+	mutation := newProjectStatusReportMutation(c.config, OpUpdate)
+	return &ProjectStatusReportUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *ProjectStatusReportClient) UpdateOne(psr *ProjectStatusReport) *ProjectStatusReportUpdateOne {
+	mutation := newProjectStatusReportMutation(c.config, OpUpdateOne, withProjectStatusReport(psr))
+	return &ProjectStatusReportUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *ProjectStatusReportClient) UpdateOneID(id uuid.UUID) *ProjectStatusReportUpdateOne {
+	mutation := newProjectStatusReportMutation(c.config, OpUpdateOne, withProjectStatusReportID(id))
+	return &ProjectStatusReportUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for ProjectStatusReport.
+func (c *ProjectStatusReportClient) Delete() *ProjectStatusReportDelete {
+	mutation := newProjectStatusReportMutation(c.config, OpDelete)
+	return &ProjectStatusReportDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *ProjectStatusReportClient) DeleteOne(psr *ProjectStatusReport) *ProjectStatusReportDeleteOne {
+	return c.DeleteOneID(psr.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *ProjectStatusReportClient) DeleteOneID(id uuid.UUID) *ProjectStatusReportDeleteOne {
+	builder := c.Delete().Where(projectstatusreport.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &ProjectStatusReportDeleteOne{builder}
+}
+
+// Query returns a query builder for ProjectStatusReport.
+func (c *ProjectStatusReportClient) Query() *ProjectStatusReportQuery {
+	return &ProjectStatusReportQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeProjectStatusReport},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a ProjectStatusReport entity by its id.
+func (c *ProjectStatusReportClient) Get(ctx context.Context, id uuid.UUID) (*ProjectStatusReport, error) {
+	return c.Query().Where(projectstatusreport.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *ProjectStatusReportClient) GetX(ctx context.Context, id uuid.UUID) *ProjectStatusReport {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// Hooks returns the client hooks.
+func (c *ProjectStatusReportClient) Hooks() []Hook {
+	return c.hooks.ProjectStatusReport
+}
+
+// Interceptors returns the client interceptors.
+func (c *ProjectStatusReportClient) Interceptors() []Interceptor {
+	return c.inters.ProjectStatusReport
+}
+
+func (c *ProjectStatusReportClient) mutate(ctx context.Context, m *ProjectStatusReportMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&ProjectStatusReportCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&ProjectStatusReportUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&ProjectStatusReportUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&ProjectStatusReportDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown ProjectStatusReport mutation op: %q", m.Op())
 	}
 }
 
@@ -6281,24 +7129,26 @@ func (c *UserRoleAssignmentClient) mutate(ctx context.Context, m *UserRoleAssign
 // hooks and interceptors per client, for fast access.
 type (
 	hooks struct {
-		Activity, Attachment, Comment, DocumentSequence, FieldKey, FieldKeyAudit,
-		Milestone, OutboxEvent, Permission, Project, ProjectBaseline,
-		ProjectChangeRequest, ProjectMember, ProjectRisk, ProjectTemplate,
-		ProjectsUser, QACriterion, QADefect, QAInvite, QAResult, QASession, QATemplate,
-		RBACAuditLog, Role, RolePermission, Task, TaskAssignee, TaskDependency,
-		TenantSetting, Tender, TenderCommittee, TenderCommitteeMember, TenderDocument,
-		TenderEvaluation, TenderMeeting, TenderSection, TenderSubmission,
-		UserRoleAssignment []ent.Hook
+		AIUsage, Activity, Attachment, Comment, DocumentSequence, FieldKey,
+		FieldKeyAudit, Milestone, OutboxEvent, Permission, Project, ProjectBaseline,
+		ProjectChangeRequest, ProjectDecision, ProjectDigestSend,
+		ProjectGovernanceRole, ProjectMember, ProjectRACIEntry, ProjectRisk,
+		ProjectStatusReport, ProjectTemplate, ProjectsUser, QACriterion, QADefect,
+		QAInvite, QAResult, QASession, QATemplate, RBACAuditLog, Role, RolePermission,
+		Task, TaskAssignee, TaskDependency, TenantSetting, Tender, TenderCommittee,
+		TenderCommitteeMember, TenderDocument, TenderEvaluation, TenderMeeting,
+		TenderSection, TenderSubmission, UserRoleAssignment []ent.Hook
 	}
 	inters struct {
-		Activity, Attachment, Comment, DocumentSequence, FieldKey, FieldKeyAudit,
-		Milestone, OutboxEvent, Permission, Project, ProjectBaseline,
-		ProjectChangeRequest, ProjectMember, ProjectRisk, ProjectTemplate,
-		ProjectsUser, QACriterion, QADefect, QAInvite, QAResult, QASession, QATemplate,
-		RBACAuditLog, Role, RolePermission, Task, TaskAssignee, TaskDependency,
-		TenantSetting, Tender, TenderCommittee, TenderCommitteeMember, TenderDocument,
-		TenderEvaluation, TenderMeeting, TenderSection, TenderSubmission,
-		UserRoleAssignment []ent.Interceptor
+		AIUsage, Activity, Attachment, Comment, DocumentSequence, FieldKey,
+		FieldKeyAudit, Milestone, OutboxEvent, Permission, Project, ProjectBaseline,
+		ProjectChangeRequest, ProjectDecision, ProjectDigestSend,
+		ProjectGovernanceRole, ProjectMember, ProjectRACIEntry, ProjectRisk,
+		ProjectStatusReport, ProjectTemplate, ProjectsUser, QACriterion, QADefect,
+		QAInvite, QAResult, QASession, QATemplate, RBACAuditLog, Role, RolePermission,
+		Task, TaskAssignee, TaskDependency, TenantSetting, Tender, TenderCommittee,
+		TenderCommitteeMember, TenderDocument, TenderEvaluation, TenderMeeting,
+		TenderSection, TenderSubmission, UserRoleAssignment []ent.Interceptor
 	}
 )
 

@@ -60,7 +60,7 @@ func (h *TenderHandler) Decide(w http.ResponseWriter, r *http.Request) {
 	if !decodeBody(w, r, tenderBodyLimit, &in) {
 		return
 	}
-	t, err := h.svc.Decide(r.Context(), tenantID, tenderID, in)
+	t, err := h.svc.Decide(noticeCtx(r), tenantID, tenderID, in)
 	if err != nil {
 		h.writeErr(w, err, "tender not found", "tender decision failed")
 		return
@@ -78,7 +78,7 @@ func (h *TenderHandler) RecordOutcome(w http.ResponseWriter, r *http.Request) {
 	if !decodeBody(w, r, tenderBodyLimit, &in) {
 		return
 	}
-	t, err := h.svc.RecordOutcome(r.Context(), tenantID, tenderID, in)
+	t, err := h.svc.RecordOutcome(noticeCtx(r), tenantID, tenderID, in)
 	if err != nil {
 		h.writeErr(w, err, "tender not found", "tender outcome failed")
 		return
@@ -105,7 +105,7 @@ func (h *TenderHandler) Convert(w http.ResponseWriter, r *http.Request) {
 			"required_permissions": []string{rbac.PermTemplatesView}})
 		return
 	}
-	res, err := h.svc.Convert(r.Context(), tenantID, tenderID, in, tenders.ConvertAccess{
+	res, err := h.svc.Convert(noticeCtx(r), tenantID, tenderID, in, tenders.ConvertAccess{
 		BudgetAllowed: a.Has(rbac.PermFinancialsManage) && FeatureOn(r, "budget_tracking"),
 		CanSeeProject: a.CanSeeProject,
 	})
@@ -230,7 +230,7 @@ func (h *TenderHandler) SubmitSection(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	sec, err := h.svc.SubmitSection(r.Context(), tenantID, tenderID, id, canManageTenders(r))
+	sec, err := h.svc.SubmitSection(noticeCtx(r), tenantID, tenderID, id, canManageTenders(r))
 	if err != nil {
 		h.writeErr(w, err, "section not found", "submit section failed")
 		return
@@ -251,7 +251,7 @@ func (h *TenderHandler) review(w http.ResponseWriter, r *http.Request, approve b
 	if r.ContentLength != 0 && !decodeBody(w, r, tenderBodyLimit, &in) {
 		return
 	}
-	sec, err := h.svc.ReviewSection(r.Context(), tenantID, tenderID, id, approve, in.Comment, canManageTenders(r))
+	sec, err := h.svc.ReviewSection(noticeCtx(r), tenantID, tenderID, id, approve, in.Comment, canManageTenders(r))
 	if err != nil {
 		h.writeErr(w, err, "section not found", "review section failed")
 		return

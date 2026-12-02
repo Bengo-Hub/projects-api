@@ -2,6 +2,7 @@ package router
 
 import (
 	"net/http"
+	"strings"
 	"strconv"
 	"time"
 
@@ -35,6 +36,12 @@ type Handlers struct {
 	Portal      *handlers.PortalHandler
 	Billing     *handlers.BillingHandler
 	Planning    *handlers.PlanningHandler
+	// Reports are the status reports and the digest switch; Governance the roles, RACI and
+	// decision log (sprint 7).
+	Reports    *handlers.StatusReportHandler
+	Governance *handlers.GovernanceHandler
+	// AI is the AI assistant (sprint 10): drafts paid from prepaid AI credits.
+	AI *handlers.AIHandler
 }
 
 // Deps is everything the router needs.
@@ -77,6 +84,9 @@ func New(d Deps) http.Handler {
 	r.Use(httpware.Tenant)
 	r.Use(httpware.Logging(log))
 	r.Use(httpware.Recover(log))
+	// Only the project stream may claim to stream: the timeout bypass and the rate limiter both
+	// exempt any GET whose Accept says text/event-stream, and that header is the client's.
+	r.Use(streamOnlyOnStreamRoutes)
 	r.Use(httpware.BypassForStreaming(middleware.Timeout(30 * time.Second)))
 	cors := httpware.StandardCORS(d.AllowedOrigins, "X-QA-Access")
 	// The client portal reads X-Client-Invites (email_not_verified) from another origin.
@@ -201,6 +211,22 @@ func New(d Deps) http.Handler {
 					Workload: requireFeature("workload_planning"), Automation: requireFeature("project_automation"),
 				})
 			}
+			// Governance and reporting (sprint 7): the project_management feature, reads included
+			// (subscriptions-api has no separate reports code for Projects); the portal's shared
+			// reports sit behind client_portal like the rest of the portal.
+			module := requireFeature("project_management")
+			if h.Reports != nil {
+				h.Reports.RegisterRoutes(tenant, module, requireFeature("client_portal"))
+			}
+			if h.Governance != nil {
+				h.Governance.RegisterRoutes(tenant, module)
+			}
+			if h.AI != nil {
+				// AI assistant (sprint 10): subscriptions-api has no Projects AI plan code, so the
+				// module gate (project_management, reads included) plus prepaid AI credits, which
+				// subscriptions-api checks on every call (only the platform owner is free).
+				h.AI.RegisterRoutes(tenant, requireFeature("project_management"))
+			}
 			if d.QA.Tenant != nil {
 				// QA and acceptance; each route is gated on a projects.qa.* permission.
 				d.QA.Tenant.RegisterRoutes(tenant)
@@ -212,6 +238,22 @@ func New(d Deps) http.Handler {
 }
 
 // outletContext stores an optional X-Outlet-ID in the context; absent is not an error.
+// streamOnlyOnStreamRoutes drops the streaming signals (an event-stream or ndjson Accept, a
+// WebSocket Upgrade) from every request that is not the project stream, so the timeout and the
+// per-IP limit apply to it like any other request. Projects serves JSON and files only, so no
+// handler reads those values.
+func streamOnlyOnStreamRoutes(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if !strings.HasSuffix(r.URL.Path, "/stream") {
+			if a := r.Header.Get("Accept"); strings.Contains(a, "text/event-stream") || strings.Contains(a, "application/x-ndjson") {
+				r.Header.Set("Accept", "application/json")
+			}
+			r.Header.Del("Upgrade")
+		}
+		next.ServeHTTP(w, r)
+	})
+}
+
 func outletContext(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if outletID := httpware.OutletHeader(r); outletID != "" {

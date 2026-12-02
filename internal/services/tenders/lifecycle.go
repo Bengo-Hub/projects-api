@@ -175,7 +175,14 @@ func (s *Service) RecordOutcome(ctx context.Context, tenantID, tenderID uuid.UUI
 			return err
 		}
 		extra["previous_status"] = prev
-		return emit(ctx, tx, out, event, extra)
+		if err := emit(ctx, tx, out, event, extra); err != nil {
+			return err
+		}
+		notice, nextra := EventNoticeWon, map[string]any{"outcome": in.Outcome}
+		if in.Outcome == OutcomeLost {
+			notice, nextra["comment_excerpt"] = EventNoticeLost, excerpt(in.LossReason)
+		}
+		return notifyCommittee(ctx, tx, notice, out, TenderPath(ctx, out.ID), nextra)
 	})
 	if err != nil {
 		return nil, err

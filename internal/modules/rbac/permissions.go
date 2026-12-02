@@ -94,6 +94,25 @@ const (
 	// automations. The board reads status rules with tasks.view.
 	PermAutomationView   = "projects.automation.view"
 	PermAutomationManage = "projects.automation.manage"
+
+	// Status reports (sprint 7): view reads a project's reports and their PDFs; manage drafts,
+	// fills, edits, publishes and deletes drafts. Sharing a report with the project's clients also
+	// needs projects.portal.manage, and the financial snapshot shows only to holders of
+	// projects.financials.view.
+	PermReportsView   = "projects.reports.view"
+	PermReportsManage = "projects.reports.manage"
+	// Governance (sprint 7, US-7.1): view reads the governance roles, the RACI matrix and the
+	// decision log; manage edits them and logs decisions. A decision's approvers decide it with view.
+	PermGovernanceView   = "projects.governance.view"
+	PermGovernanceManage = "projects.governance.manage"
+)
+
+// AI assistant (sprint 10): add asks for AI drafts (task breakdown, status summary, risk
+// suggestions, estimates, smart search), which spend the tenant's prepaid AI credits; view reads
+// the tenant's AI usage log. Each draft route also needs the permission of what the draft becomes.
+const (
+	PermAIView = "projects.ai.view"
+	PermAIAdd  = "projects.ai.add"
 )
 
 // PermissionDef is one registry entry.
@@ -171,6 +190,12 @@ var Catalogue = []PermissionDef{
 	def(PermTemplatesDelete, "Delete project templates"),
 	def(PermAutomationView, "View automation rules"),
 	def(PermAutomationManage, "Manage status rules and automations"),
+	def(PermReportsView, "View status reports"),
+	def(PermReportsManage, "Write, publish and share status reports"),
+	def(PermGovernanceView, "View governance, RACI and the decision log"),
+	def(PermGovernanceManage, "Manage governance, RACI and the decision log"),
+	def(PermAIView, "View the organisation's AI usage"),
+	def(PermAIAdd, "Ask the AI assistant for drafts (spends AI credits)"),
 }
 
 // AllCodes returns every registry code.

@@ -9,6 +9,18 @@ import (
 	"github.com/bengobox/projects-service/internal/ent"
 )
 
+// The AIUsageFunc type is an adapter to allow the use of ordinary
+// function as AIUsage mutator.
+type AIUsageFunc func(context.Context, *ent.AIUsageMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f AIUsageFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.AIUsageMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.AIUsageMutation", m)
+}
+
 // The ActivityFunc type is an adapter to allow the use of ordinary
 // function as Activity mutator.
 type ActivityFunc func(context.Context, *ent.ActivityMutation) (ent.Value, error)
@@ -153,6 +165,42 @@ func (f ProjectChangeRequestFunc) Mutate(ctx context.Context, m ent.Mutation) (e
 	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.ProjectChangeRequestMutation", m)
 }
 
+// The ProjectDecisionFunc type is an adapter to allow the use of ordinary
+// function as ProjectDecision mutator.
+type ProjectDecisionFunc func(context.Context, *ent.ProjectDecisionMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f ProjectDecisionFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.ProjectDecisionMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.ProjectDecisionMutation", m)
+}
+
+// The ProjectDigestSendFunc type is an adapter to allow the use of ordinary
+// function as ProjectDigestSend mutator.
+type ProjectDigestSendFunc func(context.Context, *ent.ProjectDigestSendMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f ProjectDigestSendFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.ProjectDigestSendMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.ProjectDigestSendMutation", m)
+}
+
+// The ProjectGovernanceRoleFunc type is an adapter to allow the use of ordinary
+// function as ProjectGovernanceRole mutator.
+type ProjectGovernanceRoleFunc func(context.Context, *ent.ProjectGovernanceRoleMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f ProjectGovernanceRoleFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.ProjectGovernanceRoleMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.ProjectGovernanceRoleMutation", m)
+}
+
 // The ProjectMemberFunc type is an adapter to allow the use of ordinary
 // function as ProjectMember mutator.
 type ProjectMemberFunc func(context.Context, *ent.ProjectMemberMutation) (ent.Value, error)
@@ -165,6 +213,18 @@ func (f ProjectMemberFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Valu
 	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.ProjectMemberMutation", m)
 }
 
+// The ProjectRACIEntryFunc type is an adapter to allow the use of ordinary
+// function as ProjectRACIEntry mutator.
+type ProjectRACIEntryFunc func(context.Context, *ent.ProjectRACIEntryMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f ProjectRACIEntryFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.ProjectRACIEntryMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.ProjectRACIEntryMutation", m)
+}
+
 // The ProjectRiskFunc type is an adapter to allow the use of ordinary
 // function as ProjectRisk mutator.
 type ProjectRiskFunc func(context.Context, *ent.ProjectRiskMutation) (ent.Value, error)
@@ -175,6 +235,18 @@ func (f ProjectRiskFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value,
 		return f(ctx, mv)
 	}
 	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.ProjectRiskMutation", m)
+}
+
+// The ProjectStatusReportFunc type is an adapter to allow the use of ordinary
+// function as ProjectStatusReport mutator.
+type ProjectStatusReportFunc func(context.Context, *ent.ProjectStatusReportMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f ProjectStatusReportFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.ProjectStatusReportMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.ProjectStatusReportMutation", m)
 }
 
 // The ProjectTemplateFunc type is an adapter to allow the use of ordinary

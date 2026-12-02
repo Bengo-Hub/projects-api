@@ -990,8 +990,23 @@ client_name, status, currency, estimated_value, deadline, crm_contact_id}` plus:
 | `project.tender.converted` | `{project_id, project_name, owner_id, converted_by, members_added, documents_linked, budget_status, contract_value, template_id}` |
 
 The conversion also writes `project.created` (and `project.template.applied` with a template).
-notifications-api has no consumer for the tender events yet; the section notices to the assignee
-and reviewer, the committee notice on a decision and the email submission are the follow-up.
+
+Person-addressed tender notices (2026-11-17), one event per recipient in the same transaction,
+never to the actor. The aggregate is the tender; the payload is the shared notice payload
+(`recipient_user_id`, `recipient_email`, `recipient_name`, `actor_id`, `actor_name`,
+`action_path`) plus `{tender_id, tender_number, tender_title, client_name}`. notifications-api
+sends them by email and WhatsApp.
+
+| Subject | Recipients | Extra fields | Link |
+|---|---|---|---|
+| `project.tender.notice.go_decision` | committee members and the tender's owner (creator) | `{decision, recommendation, weighted_score}` | `/{org}/tenders/{id}` |
+| `project.tender.notice.section_review` | the section's reviewer, else the tender's owner | `{section_id, section}` | `/{org}/tenders/{id}/sections?section={sid}` |
+| `project.tender.notice.section_reviewed` | the section's assignee | `{section_id, section, decision, comment_excerpt}` | same |
+| `project.tender.notice.won` | committee and owner | `{outcome}` | `/{org}/tenders/{id}` |
+| `project.tender.notice.lost` | committee and owner | `{outcome, comment_excerpt (loss reason)}` | `/{org}/tenders/{id}` |
+| `project.tender.notice.converted` | committee and owner | `{project_id, project_name}` | `/{org}/projects/{pid}` |
+
+The email submission sent from the system stays open.
 
 ### Tables
 
@@ -1005,6 +1020,154 @@ they are read with their tender and never queried across tenders. Neither table 
 (like the sprint 16 tables); deleting a tender deletes its sections and submissions. Searching
 tenders uses case-insensitive `LIKE` on the tenant's rows; a trigram index is the next step if a
 tenant's list grows into the thousands.
+
+## Governance and reporting (sprint 7, 2026-11-17)
+
+Status reports with a PDF through the shared reports module (`github.com/Bengo-Hub/reports`),
+shared with clients in the portal (sprint 14, US-14.5), a weekly digest, and the governance of
+US-7.1 (roles, RACI matrix, decision log).
+
+### Gating and permissions
+
+Every route needs the `project_management` feature, reads included: subscriptions-api has no
+separate reports code for Projects (`psProjectsBlock`), and every Projects tier has
+`project_management`. The portal's report routes sit behind `client_portal` like the rest of the
+portal. New codes, seeded with the registry:
+
+| Code | Granted to | Allows |
+|---|---|---|
+| `projects.reports.view` | member, viewer (admin has all) | read reports and their PDFs, read the digest switch |
+| `projects.reports.manage` | project manager | open, fill, edit, publish and delete drafts; share needs `projects.portal.manage` too |
+| `projects.governance.view` | member, viewer | read roles, RACI and the decision log; answer a decision that names you as approver |
+| `projects.governance.manage` | project manager | edit roles and RACI, log, edit, supersede and delete decisions |
+
+The financial snapshot of a report is taken and shown only for a caller holding
+`projects.financials.view` on a plan with `budget_tracking`; for anyone else `financials` is null
+and `financials_hidden` is true when a snapshot exists.
+
+### Status reports
+
+One report per project and period (unique), a draft until published. Opening a draft fills it from
+the project:
+
+- `kpis`: `{tasks_total, tasks_done, tasks_overdue, tasks_completed_in_period, percent_complete,
+  percent_planned, schedule_index, milestones_total, milestones_done, milestones_overdue,
+  open_risks, high_risks, pending_change_requests, pending_scope_changes}`. Progress uses the
+  earned value weights without money; `schedule_index` is earned over planned work (null while
+  nothing is planned).
+- `risks`: the risk register's top 5 open (`open`, `monitoring`) risks by score:
+  `{risk_id, title, likelihood, impact, score, status, owner_name, mitigation}`.
+- `milestones`: due from the period's start to 30 days past its end, plus any overdue:
+  `{milestone_id, name, target_date, status, overdue}`.
+- `financials` (financial access only): `{currency, bac, ac, ev, pv, eac, etc, vac, cpi, spi,
+  percent_spent, committed, revenue, margin, margin_pct, health, health_reason, treasury_error}`.
+  Treasury being down fills `treasury_error` instead of failing the report.
+- `suggested`: `{overall, schedule, cost, scope, reasons: {schedule, cost, scope}}`. Schedule from
+  the schedule index (0.95 green, 0.85 amber, else red; an overdue milestone makes green amber),
+  cost from the earned value health (only with a money snapshot and a budget), scope amber while a
+  scope change request waits; overall is the worst. The ratings `rag_overall`, `rag_schedule`,
+  `rag_cost`, `rag_scope` start as the suggestion.
+- `highlights`: the tasks completed in the period and the milestones reached in it.
+
+A report row: `{id, tenant_id, project_id, title, period_start, period_end, status (draft |
+published), rag_overall, rag_schedule, rag_cost, rag_scope, narrative (sanitised rich text),
+highlights[], risks[], milestones[], kpis, financials, suggested, filled_at, client_visible,
+include_financials, shared_at, shared_by, published_at, published_by, created_by, updated_by,
+created_at, updated_at, project_name, created_by_name, published_by_name, shared_by_name,
+financials_hidden}`. RAG values are `green`, `amber`, `red` or `""` (not rated).
+
+| Method | Path | Permission | Notes |
+|---|---|---|---|
+| GET | `/projects/{id}/status-reports` | `reports.view` | Paged, `?status=draft\|published`, newest period first (the project's history) |
+| POST | `/projects/{id}/status-reports` | `reports.manage` | `{period_start?, period_end? (YYYY-MM-DD), title?}`; without dates the last full week (Monday to Sunday). At most 100 days. 201 with the filled draft; 409 `report_exists` for a period already reported |
+| GET | `/projects/{id}/status-reports/{rid}` | `reports.view` | One report |
+| PUT | `/projects/{id}/status-reports/{rid}` | `reports.manage` | Draft only (409 `report_published`). Any of `{title, rag_overall, rag_schedule, rag_cost, rag_scope, narrative, highlights[] (at most 20, 300 characters each), risks[] (at most 20), milestones[] (at most 30)}` |
+| POST | `/projects/{id}/status-reports/{rid}/refresh` | `reports.manage` | Draft only. Fills risks, milestones, KPIs, the suggestion and (financial access) the money snapshot again; keeps the ratings, narrative and highlights |
+| POST | `/projects/{id}/status-reports/{rid}/publish` | `reports.manage` | Needs `rag_overall` (422). Event `project.status_report.published` |
+| DELETE | `/projects/{id}/status-reports/{rid}` | `reports.manage` | Draft only. 204 |
+| POST | `/projects/{id}/status-reports/{rid}/share` | `reports.manage` and `portal.manage` | Published only (409 `report_not_published`). `{include_financials}`; including them needs financial access (403). The first share sends `project.status_report.shared` to each client; a later call only changes `include_financials` |
+| POST | `/projects/{id}/status-reports/{rid}/unshare` | `reports.manage` and `portal.manage` | Takes it out of the portal. Event `project.status_report.unshared` |
+| GET | `/projects/{id}/status-reports/{rid}/pdf` | `reports.view` | Inline PDF with `X-Document-SHA256`; a draft says so in its subtitle; financials only with financial access |
+
+### Shared reports in the portal (`projects.portal.view`, `client_portal`)
+
+Each route answers 404 unless the caller is an active client of the project (the same `clientScope`
+as the rest of the portal) and the report is published and shared.
+
+| Method | Path | Notes |
+|---|---|---|
+| GET | `/portal/projects/{id}/status-reports` | Paged, newest period first |
+| GET | `/portal/projects/{id}/status-reports/{rid}` | `{id, project_id, project_name, title, period_start, period_end, rag_overall, rag_schedule, rag_cost, rag_scope, narrative, highlights, risks, milestones, kpis, financials?, published_at, shared_at}`. No author or suggestion; risks carry no `risk_id`; `financials` and `rag_cost` only when the project manager included financials |
+| GET | `/portal/projects/{id}/status-reports/{rid}/pdf` | The same content as a PDF |
+
+The share notice links to `/{org}/portal/projects/{id}?tab=reports&report={rid}`.
+
+### Weekly digest
+
+Every Monday from 05:00 UTC (08:00 in Nairobi) one job, claimed across pods through the shared
+run-once helper (`ClaimPeriod`, like the recurring task job), writes one `project.digest.weekly`
+per staff member who has something in it, across their open projects:
+
+- `overdue`: their tasks past due; `due_this_week`: their tasks due from today to Sunday;
+- `milestones`: milestones due this week or overdue, for projects they lead (owner, owner or
+  manager member);
+- `rising_risks`: open risks whose score rose in the past 7 days or new risks scored 15 or more,
+  for their own risks and the projects they lead;
+- `pending_approvals`: pending change requests of projects they lead when they hold change
+  approvals (never their own), and logged decisions naming them as an approver they have not
+  answered.
+
+Payload: `{recipient_user_id, recipient_email, recipient_name, week (2026-W47), week_start,
+week_end, overdue_count, due_count, milestone_count, risk_count, approval_count, overdue[],
+due_this_week[], milestones[], rising_risks[], pending_approvals[], action_path ""}`; each list
+holds at most 5 `{title, project, due?}` and the counts are complete. Idempotent per person and ISO
+week: a `project_digest_sends` row (unique tenant, user, week) is written in the event's
+transaction. Clients, people who left a project and deactivated people get none.
+
+| Method | Path | Permission | Notes |
+|---|---|---|---|
+| GET | `/settings/digest` | `reports.view` | `{weekly_enabled}`; on unless switched off |
+| PUT | `/settings/digest` | `reports.manage` and the admin tier | `{weekly_enabled}` (stored in `tenant_settings`, key `digest`) |
+
+### Governance roles, RACI and the decision log (US-7.1)
+
+| Method | Path | Permission | Notes |
+|---|---|---|---|
+| GET | `/projects/{id}/governance/roles` | `governance.view` | `{data: [{id, role, title, user_id, user_name, person_name, organisation, responsibilities, created_at, ...}]}`. `role` is `sponsor`, `steering_committee`, `project_board`, `project_manager`, `quality_assurance`, `stakeholder` or `other` |
+| POST | `/projects/{id}/governance/roles` | `governance.manage` | `{role, title?, user_id? (a teammate), person_name? (someone outside), organisation?, responsibilities? (rich text)}`; a teammate or a name is required. At most 200 |
+| PUT | `/projects/{id}/governance/roles/{roleId}` | `governance.manage` | Patch; `user_id: ""` clears |
+| DELETE | `/projects/{id}/governance/roles/{roleId}` | `governance.manage` | 204 |
+| GET | `/projects/{id}/raci` | `governance.view` | `{data: [{id, activity, task_id, task_title, accountable_id, responsible_ids, consulted_ids, informed_ids, position, people: {user_id: name}}]}` in position order |
+| POST | `/projects/{id}/raci` | `governance.manage` | `{activity, task_id?, accountable_id, responsible_ids[], consulted_ids[]?, informed_ids[]?, position?}`. Exactly one accountable and at least one responsible; one letter per person (the accountable may also be responsible); everyone on the project's staff team. At most 500 rows |
+| PUT | `/projects/{id}/raci/{entryId}` | `governance.manage` | Patch; a list replaces the list |
+| DELETE | `/projects/{id}/raci/{entryId}` | `governance.manage` | 204 |
+| GET | `/projects/{id}/decisions` | `governance.view` | Paged, `?status`, newest number first. `{id, number, title, context, decision, rationale, impact, status, proposed_by, approver_ids, approvals: [{user_id, decision, comment, at}], decided_at, superseded_by, people: {user_id: name}, ...}` |
+| POST | `/projects/{id}/decisions` | `governance.manage` | `{title, context?, decision?, rationale? (rich text), impact? (scope, schedule, cost, quality, other), approver_ids[]?}`. Numbered per project. With approvers it starts `proposed`; without, it is recorded `approved` |
+| GET | `/projects/{id}/decisions/{did}` | `governance.view` | One entry |
+| PUT | `/projects/{id}/decisions/{did}` | `governance.manage` | Proposed only (409 `decision_closed`). Changing the approvers clears the verdicts so far |
+| POST | `/projects/{id}/decisions/{did}/decide` | `governance.view` and named as approver (403 `not_approver`) | `{decision: approve\|reject, comment}` (a rejection needs a comment). The first rejection rejects; the last approval approves. 409 `already_answered` |
+| POST | `/projects/{id}/decisions/{did}/supersede` | `governance.manage` | Approved only. `{superseded_by?}` (another decision of the project) |
+| DELETE | `/projects/{id}/decisions/{did}` | `governance.manage` | Proposed only |
+
+### Events (outbox, `project.>`)
+
+| Subject | Payload |
+|---|---|
+| `project.status_report.published`, `.unshared`, `.deleted` | `{project_id, report_id, title, status, period_start, period_end, rag_overall, client_visible}` |
+| `project.status_report.shared` | Person-addressed, one per signed-in client in the share's transaction and one per invited client after the commit (address from marketflow, best effort), like the milestone review notice: notice payload plus `{report_id, report_title, rag_overall, period_start, period_end}`; invited clients carry `recipient_phone` and `member_id` and an empty `recipient_user_id` |
+| `project.digest.weekly` | See Weekly digest. The aggregate is the recipient |
+| `project.governance.role_changed`, `project.governance.raci_changed` | `{project_id, role_id or entry_id, role?, action}` |
+| `project.decision.logged`, `project.decision.decided` | `{project_id, decision_id, number, title, status}` |
+
+### Tables
+
+Migration `20261117190000_sprint_7_governance_reporting.sql`: `project_status_reports` (unique
+tenant, project, period start and end; index tenant, project, period end for the history; index
+tenant, project, client visible, period end for the portal), `project_governance_roles` (tenant,
+project, role), `project_raci_entries` (tenant, project, position), `project_decisions` (unique
+tenant, project, number; tenant, status for the digest's open proposals) and
+`project_digest_sends` (unique tenant, user, week). Report sections are JSON snapshots on the row:
+a published report never changes when the project does.
 
 ## Platform: field keys
 
@@ -1053,3 +1216,126 @@ The backup file holds the current and previous data keys in the clear (base64 of
 each with its id, status and fingerprint, plus the root fingerprint, the sealed value format and
 restore notes. It does not hold `FIELD_ENCRYPTION_KEY`. Every download writes a `field_key_audits`
 row (who, when, key and root fingerprints) before the file leaves, and nothing in it is logged.
+
+## AI assistant (sprint 10, 2026-11-17)
+
+Five drafting helpers for project teams: a task breakdown from a brief, a status summary, risk
+suggestions, effort estimates and smart search. Every answer is a draft. These routes never create
+a task, risk, estimate or report; the person reviews the draft and saves what they accept through
+the ordinary routes (`POST /projects/{id}/tasks`, `POST /projects/{id}/risks`, `PUT .../tasks/{taskID}`).
+
+### How it runs and who pays
+
+- **Models.** Every model call runs in marketflow-ai (Vera) through its generic task route
+  `POST /api/v1/agent/run` with `no_tools: true` and `billable: false`, the same route ticketing-api
+  uses for its summaries. I build the instructions and send only the fields a feature needs;
+  marketflow-ai picks the model from its own provider settings and the providers' live model lists,
+  fences the data as untrusted, masks emails and phone numbers, and returns figure and commitment
+  review notes. No model id is named in projects-api. Config: `MARKETFLOW_AI_URL`, `AI_TIMEOUT`
+  (17s, under the 20s write timeout), the shared `INTERNAL_SERVICE_KEY`.
+- **Credits.** Every call is paid from the tenant's prepaid AI credits in subscriptions-api
+  (`ai_credits`, the one ledger marketflow-ai, ticketing and notifications use). projects-api keeps
+  no balance. The wallet is checked before the model runs (`GET /api/v1/s2s/credits/ai_credits/check`)
+  and spent once after a usable answer (`POST /api/v1/s2s/credits/ai_credits/consume`) under the key
+  `projects:ai:{feature}:{project or tenant}:{user}:{request key}`. A provider failure, a timeout or
+  an answer that cannot be read spends nothing. subscriptions-api decides the exemption: only the
+  platform owner's tenant is free for AI; the demo tenant pays like everyone else. Price:
+  `AI_CREDITS_PER_CALL` (default 1, as in ticketing).
+- **Retries.** Send `Idempotency-Key` (8 to 100 of `A-Z a-z 0-9 . _ : -`). A repeat of the same key
+  returns the kept answer (Redis, 24 hours) with no model call and no charge (`credits.replayed`).
+
+### Gating and permissions
+
+subscriptions-api has no Projects AI plan code (`psProjectsBlock`), so the routes sit behind the
+module gate (`project_management`, reads included) and the credits themselves. New codes:
+
+| Code | Granted to | Allows |
+|---|---|---|
+| `projects.ai.add` | project manager, member (admin has all) | ask for drafts (spends AI credits) |
+| `projects.ai.view` | projects admin | read the organisation's AI usage log |
+
+Each draft route also needs the permission of what the draft becomes, and goes through membership
+scoping (another project answers 404):
+
+| Method and path | Also needs | Body |
+|---|---|---|
+| `POST /{tenant}/projects/{projectID}/ai/task-breakdown` | `projects.tasks.add` | `{"brief", "parent_task_id"?}` |
+| `POST /{tenant}/projects/{projectID}/ai/status-summary` | `projects.projects.view` | `{"period_days"?}` (default 14, at most 90; the body may be empty) |
+| `POST /{tenant}/projects/{projectID}/ai/risk-suggestions` | `projects.risks.add` | none |
+| `POST /{tenant}/projects/{projectID}/ai/estimates` | `projects.tasks.view` | `{"task_ids": [...]}` (1 to 20 tasks of the project) |
+| `POST /{tenant}/ai/search` | none | `{"query"}` (3 to 300 characters) |
+| `GET /{tenant}/ai/usage?days=30&limit=50&offset=0` | `projects.ai.view` | none |
+
+### What the model reads
+
+Only data the caller may see, and only what the feature needs:
+
+- the project's name, description (as plain text), status and dates; never the client, the owner
+  or contact details;
+- the budget and currency only in a status summary, and only for a caller holding
+  `projects.financials.view` on a plan with `budget_tracking` (`includes_financials` says so);
+- task titles, priorities, dates and estimates, milestone names and dates, open risk titles and
+  scores, in a fixed number of queries whatever the project size (counts are grouped queries, lists
+  are capped at 10);
+- for search: the caller's own projects (membership scoped) and, with `projects.tenders.view`, the
+  tenant's tenders (title, client organisation, status, deadline, a short description), at most 20
+  of each kind, keyword matches first. No tender value is sent. With nothing to rank the answer is
+  empty and nothing is spent.
+
+Model text comes back as plain text (any markup is dropped) with lengths capped; priorities,
+categories, scores, health and confidence are normalised to the allowed values; estimates and
+search results are kept only for the tasks and candidates that were sent.
+
+### Answers
+
+Every answer carries `credits` (`charged`, `exempt`, `replayed`) and marketflow-ai's review
+(`review_notes`, `tainted`, `stopped_early`). Drafts carry `"draft": true`.
+
+```json
+{"draft": true, "project_id": "...", "parent_task_id": null,
+ "tasks": [{"title": "Audit current site", "description": "...", "priority": "high", "estimated_hours": 6}],
+ "review_notes": [], "tainted": false, "stopped_early": false,
+ "credits": {"charged": 1, "exempt": false, "replayed": false}}
+```
+
+The status summary is shaped for the status report editor (sprint 7), which can call it to prefill
+a draft's narrative without any change to the status reports module:
+
+```json
+{"draft": true, "project_id": "...", "period_from": "...", "period_to": "...",
+ "health": "at_risk", "summary": "...", "accomplishments": ["..."], "next_steps": ["..."],
+ "issues": ["..."], "includes_financials": false, "credits": {...}}
+```
+
+Risk drafts: `{"risks": [{"title", "description", "category", "likelihood": 1-5, "impact": 1-5, "mitigation"}]}`.
+Estimates: `{"estimates": [{"task_id", "title", "current_hours", "estimated_hours", "confidence", "reasoning"}]}`.
+Search: `{"query", "results": [{"kind": "project|tender", "id", "title", "status", "reason", "rank"}]}`.
+
+### Errors
+
+| Status | `code` | Meaning |
+|---|---|---|
+| 402 | `ai_credits_exhausted` | the wallet refused; `reason` is `insufficient_credits`, `no_subscription` or `service_not_activated`. Nothing ran. |
+| 503 | `ai_credits_unknown` | the wallet could not be read, so the AI did not run (fail closed) |
+| 503 | `ai_unavailable` | marketflow-ai gave no usable answer; nothing was charged |
+| 422 | `validation_error` | an empty brief, a bad period, no or too many task ids, a short query |
+| 404 | `not_found` | a project or task the caller may not see |
+
+### Usage log
+
+Every request writes one `ai_usages` row (tenant, user, project, feature, `completed`, `refused` or
+`failed`, the reason, the credit key, credits charged, exempt, replayed, tokens). No prompt or
+answer text is kept. `GET /ai/usage` answers per-feature totals for the period (calls, completed,
+credits, tokens; one grouped query) and one page of rows, newest first.
+
+### Tables
+
+`ai_usages` (migration `20261117200000_sprint_10_ai_usage.sql`), indexed on
+`(tenant_id, created_at)` and `(tenant_id, feature, created_at)`.
+
+### Not built
+
+pgvector semantic search and embeddings (US-10.1) and tender recommendations from past wins
+(US-10.2) need an embeddings route in marketflow-ai and a vector column; smart search ranks keyword
+and recent candidates with the model instead. Automated risk alerts and a predictive health
+dashboard (US-10.3) are left for later; risk suggestions are on demand.

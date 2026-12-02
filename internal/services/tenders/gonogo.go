@@ -224,9 +224,14 @@ func (s *Service) Decide(ctx context.Context, tenantID, tenderID uuid.UUID, in D
 		}); err != nil {
 			return err
 		}
-		return emit(ctx, tx, out, EventGoDecision, map[string]any{
+		if err := emit(ctx, tx, out, EventGoDecision, map[string]any{
 			"decision": in.Decision, "recommendation": scored.Recommendation, "weighted_score": scored.WeightedScore,
 			"threshold": scored.Threshold, "decided_by": decider.String(), "previous_status": prevStatus,
+		}); err != nil {
+			return err
+		}
+		return notifyCommittee(ctx, tx, EventNoticeGoDecision, out, TenderPath(ctx, out.ID), map[string]any{
+			"decision": in.Decision, "recommendation": scored.Recommendation, "weighted_score": scored.WeightedScore,
 		})
 	})
 	if err != nil {

@@ -37,6 +37,7 @@ import (
 	"github.com/bengobox/projects-service/internal/platform/ticketing"
 	"github.com/bengobox/projects-service/internal/platform/treasury"
 	"github.com/bengobox/projects-service/internal/platform/vera"
+	"github.com/bengobox/projects-service/internal/rolesync"
 	"github.com/bengobox/projects-service/internal/services/activity"
 	"github.com/bengobox/projects-service/internal/services/aiassist"
 	"github.com/bengobox/projects-service/internal/services/attachments"
@@ -89,6 +90,26 @@ type App struct {
 	tasks *tasks.Service
 	// digest sends the weekly projects digest (sprint 7) on a ticker.
 	digest *digest.Service
+	// roleSync pushes the projects role catalogue to auth-api in the background at start.
+	roleSync *rolesync.Syncer
+}
+
+// zapRoleSyncLog adapts the role sync's log lines to zap.
+func zapRoleSyncLog(log *zap.Logger) func(level, msg string, fields map[string]any) {
+	return func(level, msg string, fields map[string]any) {
+		zf := make([]zap.Field, 0, len(fields))
+		for k, v := range fields {
+			zf = append(zf, zap.Any(k, v))
+		}
+		switch level {
+		case "error":
+			log.Error(msg, zf...)
+		case "warn":
+			log.Warn(msg, zf...)
+		default:
+			log.Info(msg, zf...)
+		}
+	}
 }
 
 // digestEvery is how often the digest job wakes; it sends only in the three hours from
@@ -512,10 +533,16 @@ func New(ctx context.Context) (*App, error) {
 		fieldKeys:    fieldKeys,
 		tasks:        taskService,
 		digest:       digestService,
+		roleSync: rolesync.New(rolesync.Config{AuthURL: cfg.Auth.ServiceURL, APIKey: cfg.Auth.APIKey,
+			Service: "projects", Log: zapRoleSyncLog(log.Named("rolesync"))},
+			func(context.Context) ([]rolesync.Role, error) { return rbac.SSOCatalogue(), nil }),
 	}, nil
 }
 
 func (a *App) Run(ctx context.Context) error {
+	// Push the projects role catalogue to auth-api in the background (bounded retries, never blocks).
+	a.roleSync.Start(ctx)
+
 	// Start outbox publisher worker
 	if a.outboxPublisher != nil {
 		go func() {

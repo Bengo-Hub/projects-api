@@ -54,6 +54,21 @@ This document provides detailed integration information for all external service
 - Fallback to API call if user not in cache
 - Refresh stale data (older than 24 hours)
 
+**Role sync to the SSO (2026-12-03)**:
+- At every start, in the background, `internal/rolesync` pushes the system roles to
+  `POST {AUTH_SERVICE_URL}/api/v1/s2s/roles/sync` (`X-API-Key: INTERNAL_SERVICE_KEY`) as one
+  complete catalogue, scope `projects`, with each role's permission codes.
+- SSO codes (`rbac.SSOCatalogue`): `projects_admin`, `project_manager`, `projects_member`,
+  `projects_viewer`, and `client` flagged as a customer role. `member` and `viewer` are core roles in
+  auth, hence the prefix. `rbac.MapGlobalRoles` maps each code back; the highest ranked role wins
+  and a staff role always beats `client`.
+- Failures retry with exponential backoff and jitter (6 attempts, 15 s per call, delays capped at
+  2 minutes), then give up with an error log; startup never waits.
+- A tenant's custom roles and customised copies stay in projects: auth role codes are global. The
+  system roles change only with a deploy, so the startup push keeps auth current.
+- `GET /api/v1/{tenant}/rbac/roles/unused` (rbac.manage) is a read-only clean-up report of the
+  tenant's own roles nobody holds. Default roles are never listed and nothing is deleted.
+
 ### Treasury App
 
 > **Status (verified 2026-10-16): integrated.** Treasury owns all budgets. projects-api's treasury client (X-API-Key) reads `GET /s2s/{tenant}/budgets/projects/financials?ids=` in one batch per page and computes earned value from task estimates and progress; it creates, edits and submits project budgets in treasury over S2S acting as the user (`X-User-ID`), and reads `GET /s2s/{tenant}/cost-centers` for the project cost-centre picker. projects-api publishes `project.created|updated|closed|deleted`; treasury closes a closed project's budgets and releases its commitments. `Project.budget` follows `treasury.budget.approved` (`planned_cost`). The client contact comes from marketflow (`GET /api/v1/internal/contacts/search`, X-API-Key). Workflow detail: `finance-service/treasury-api/docs/budgets-and-planning.md`. The design below predates this and is kept for history.

@@ -46,6 +46,7 @@ func (h *RBACHandler) RegisterRoutes(r chi.Router) {
 	r.Route("/rbac", func(g chi.Router) {
 		g.Use(manage)
 		g.Get("/roles", h.ListRoles)
+		g.Get("/roles/unused", h.ListUnusedRoles)
 		g.Get("/roles/{roleID}/permissions", h.GetRolePermissions)
 		g.Get("/permissions", h.ListPermissions)
 		g.Get("/users", h.ListUsers)
@@ -223,6 +224,21 @@ func (h *RBACHandler) ListRoles(w http.ResponseWriter, r *http.Request) {
 	roles, err := h.svc.ListRoles(r.Context(), tenantID)
 	if err != nil {
 		serverError(w, h.log, "list roles failed", err)
+		return
+	}
+	respondJSON(w, http.StatusOK, map[string]any{"data": roles})
+}
+
+// ListUnusedRoles is GET /rbac/roles/unused, a read-only clean-up report: the tenant's own roles
+// that nobody holds (rbac.Service.UnusedRoles). Default roles are never listed; nothing is deleted.
+func (h *RBACHandler) ListUnusedRoles(w http.ResponseWriter, r *http.Request) {
+	tenantID, ok := parseTenant(w, r)
+	if !ok || !h.ready(w) {
+		return
+	}
+	roles, err := h.svc.UnusedRoles(r.Context(), tenantID)
+	if err != nil {
+		serverError(w, h.log, "list unused roles failed", err)
 		return
 	}
 	respondJSON(w, http.StatusOK, map[string]any{"data": roles})

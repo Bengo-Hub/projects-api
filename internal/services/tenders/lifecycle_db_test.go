@@ -397,9 +397,13 @@ func TestConvertWonTender(t *testing.T) {
 	f.decideGo(t)
 	f.submit(t)
 	award := 2_300_000.0
-	f.win(t, OutcomeInput{AwardValue: &award, ContractStart: day("2026-12-01"), ContractEnd: day("2027-05-31")})
-	if evs := f.events(t, EventWon); len(evs) != 1 || evs[0]["award_value"] != award {
+	won := f.win(t, OutcomeInput{AwardValue: &award, ContractStart: day("2026-12-01"), ContractEnd: day("2027-05-31"),
+		LPONumber: "LPO-4471", LPODate: day("2026-11-28"), LPODocumentURL: "https://files.example/lpo-4471.pdf"})
+	if evs := f.events(t, EventWon); len(evs) != 1 || evs[0]["award_value"] != award || evs[0]["lpo_number"] != "LPO-4471" || evs[0]["lpo_date"] != "2026-11-28" {
 		t.Fatalf("won events %v", evs)
+	}
+	if rec, _ := won.Metadata[MetaOutcome].(map[string]any); rec["lpo_number"] != "LPO-4471" || rec["lpo_document_url"] != "https://files.example/lpo-4471.pdf" {
+		t.Fatalf("award record %v", won.Metadata[MetaOutcome])
 	}
 	stranger := uuid.New()
 	if _, err := f.svc.Convert(f.asLead, f.tenant, f.tender.ID, ConvertInput{OwnerID: &stranger}, access); err == nil {

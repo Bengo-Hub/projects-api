@@ -61,6 +61,10 @@ type OutcomeInput struct {
 	AwardDate         *tasks.Date `json:"award_date"`
 	AwardValue        *float64    `json:"award_value"`
 	ContractReference string      `json:"contract_reference"`
+	// The client's local purchase order (LPO) that confirms the award.
+	LPONumber      string      `json:"lpo_number"`
+	LPODate        *tasks.Date `json:"lpo_date"`
+	LPODocumentURL string      `json:"lpo_document_url"`
 	ContractStart     *tasks.Date `json:"contract_start"`
 	ContractEnd       *tasks.Date `json:"contract_end"`
 	LossReason        string      `json:"loss_reason"`
@@ -92,16 +96,23 @@ func (s *Service) RecordOutcome(ctx context.Context, tenantID, tenderID uuid.UUI
 	}
 	in.LossReason, in.Competitor = strings.TrimSpace(in.LossReason), strings.TrimSpace(in.Competitor)
 	in.ContractReference, in.Lessons = strings.TrimSpace(in.ContractReference), strings.TrimSpace(in.Lessons)
+	in.LPONumber, in.LPODocumentURL = strings.TrimSpace(in.LPONumber), strings.TrimSpace(in.LPODocumentURL)
 	if in.Outcome == OutcomeLost && in.LossReason == "" {
 		return nil, ErrValidation("say why the tender was lost")
 	}
-	for name, v := range map[string]string{"loss_reason": in.LossReason, "competitor": in.Competitor, "contract_reference": in.ContractReference} {
+	for name, v := range map[string]string{"loss_reason": in.LossReason, "competitor": in.Competitor, "contract_reference": in.ContractReference, "lpo_number": in.LPONumber} {
 		if err := checkText(name, v, 500); err != nil {
 			return nil, err
 		}
 	}
 	if err := checkText("lessons", in.Lessons, 4000); err != nil {
 		return nil, err
+	}
+	if err := checkText("lpo_document_url", in.LPODocumentURL, 2000); err != nil {
+		return nil, err
+	}
+	if in.LPODocumentURL != "" && !strings.HasPrefix(in.LPODocumentURL, "https://") {
+		return nil, ErrValidation("lpo_document_url must be an https link")
 	}
 	for name, v := range map[string]*float64{"award_value": in.AwardValue, "competitor_price": in.CompetitorPrice} {
 		if v != nil && *v < 0 {
@@ -145,6 +156,16 @@ func (s *Service) RecordOutcome(ctx context.Context, tenantID, tenderID uuid.UUI
 			rec["award_date"] = awardDate.Format(time.DateOnly)
 			if in.ContractReference != "" {
 				rec["contract_reference"] = in.ContractReference
+			}
+			if in.LPONumber != "" {
+				rec["lpo_number"], extra["lpo_number"] = in.LPONumber, in.LPONumber
+			}
+			if in.LPODate != nil && !in.LPODate.IsZero() {
+				rec["lpo_date"] = in.LPODate.Format(time.DateOnly)
+				extra["lpo_date"] = rec["lpo_date"]
+			}
+			if in.LPODocumentURL != "" {
+				rec["lpo_document_url"] = in.LPODocumentURL
 			}
 			if in.ContractStart != nil && !in.ContractStart.IsZero() {
 				rec["contract_start"] = in.ContractStart.Format(time.DateOnly)

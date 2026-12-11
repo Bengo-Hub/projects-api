@@ -151,3 +151,14 @@ the reviewer, the verdict to the assignee, won, lost and converted) were built o
 - Swagger or OpenAPI docs (was wrongly ticked in sprint-1). Source: sprint-1.
 - On 2026-11-16 GitHub reported 1 moderate Dependabot alert on the default branch (alert 24). It goes in the sprint 11 security pass with a dependency audit.
 - Files over 400 lines to split: `services/tenders/service.go`, `handlers/qa.go`, `handlers/tender.go`. Source: sprint-11.
+
+## Tender to cash (December 2026)
+
+Source: [cash control and commerce backlog](https://github.com/Bengo-Hub/codevertex-private-docs/blob/main/shared-docs-internal/backlog/2026-12-cash-control-commerce-backlog.md) (private), raised from a client proposal in December 2026. Item numbers (C1, C2 ...) match that doc.
+
+- [ ] C14: Tender award records the LPO number, date and document.
+- [ ] C14: Guarantees (bid bond, performance, advance payment) live in a treasury guarantee register; the tender keeps only `guarantee_id`.
+- [ ] C14: Retention on treasury invoices plus a retention receivable; government payment tracking (certificate number, approval stage, expected pay date).
+- [ ] C14: Deliveries as treasury delivery notes with an inventory stock issue tagged with `project_id`; inspection through QA sessions on a milestone or delivery.
+- [ ] C14: Events `projects.tender.awarded` and `project.milestone.accepted` (outbox payload `Event.ToJSON()`, `EnsureStream`).
+- [ ] C14: Contract margin view (contract value against budget and actuals, net of retention).

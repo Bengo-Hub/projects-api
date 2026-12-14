@@ -132,3 +132,40 @@ rotation finishes, because a retired key is gone for good.
 Changing `FIELD_ENCRYPTION_KEY` by hand after the first rotation stops the data keys from opening
 (start-up logs which key and which root fingerprints differ). The way back is the old root, or
 re-inserting the keys from a backup sealed under the new root.
+
+## Approver signatures (2026-12-14)
+
+auth-api owns one saved signature per user, and projects reuses it on approvals. I never store
+signature bytes in the projects database or on local disk.
+
+### At sign-off
+
+When someone approves a change request (`planning.Decide`) or a tender section
+(`tenders.ReviewSection`), `internal/platform/signatures.Capture` asks auth-api for their current
+signature through the shared auth-client `SignatureClient` (shared-auth-client v0.21.0, cached
+metadata dropped first so a signature saved in the approve dialog a second earlier is seen). It
+runs before the decision transaction opens, so auth-api latency never holds a row lock. It keeps a
+fixed private copy in this service's own object storage under a tenant-owned key of media type
+`signatures`, named after the user and a hash of the version, so many approvals with the same
+signature share one object. The key and version go into the record's `metadata`
+(`signature_key`, `signature_version`): `project_change_requests.metadata` already existed, and
+`tender_sections.metadata` is new (migration `20261214120000_approval_signature_metadata`).
+Rejections sign nothing, and asking for changes on a section clears a signature an earlier
+approval left. When the approver has no saved signature, or auth-api is down, the approval goes
+ahead unsigned. Without remote object storage (local development) only the version is recorded.
+The rows answer `decided_by_signed` and `reviewed_by_signed` so the UI can show it.
+
+### On documents
+
+`GET /projects/{id}/change-requests/{crId}/pdf` renders the request through the shared reports
+module with a sign-off block. An approved request prints the fixed copy above the "Approved by"
+line. An approval made before copies existed prints the user's current signature. A copy that
+cannot be read, or an image the renderer cannot decode, leaves the line blank and never fails the
+PDF. Tender sections have no PDF of their own yet, so their copies wait for the first document
+that prints a section sign-off.
+
+### Cache
+
+`auth.user.signature_updated` drops the cached metadata on every pod through a plain core NATS
+subscription (`signatures.SubscribeInvalidation`), because each pod holds its own cache. A pod
+that misses the event refreshes within the client's 5 minute TTL. Fixed copies never change.

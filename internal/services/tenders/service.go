@@ -43,6 +43,9 @@ type Service struct {
 	limits    Limits
 	templates TemplateSource
 	treasury  *treasury.Client
+	// sigs keeps the reviewer's saved signature on an approved section (WithSignatures; nil:
+	// sections are approved unsigned).
+	sigs SignatureCapturer
 }
 
 // tenderOf selects one tender of the tenant.

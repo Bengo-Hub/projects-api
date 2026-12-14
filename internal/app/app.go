@@ -34,6 +34,7 @@ import (
 	"github.com/bengobox/projects-service/internal/platform/events"
 	"github.com/bengobox/projects-service/internal/platform/marketflow"
 	"github.com/bengobox/projects-service/internal/platform/realtime"
+	"github.com/bengobox/projects-service/internal/platform/signatures"
 	"github.com/bengobox/projects-service/internal/platform/ticketing"
 	"github.com/bengobox/projects-service/internal/platform/treasury"
 	"github.com/bengobox/projects-service/internal/platform/vera"
@@ -302,10 +303,12 @@ func New(ctx context.Context) (*App, error) {
 		Allowed: cfg.Attachments.AllowedTypes, Scan: objectstore.ScanFailClosed,
 	})
 	var attachmentStore attachments.Store
+	var objStore *objectstore.Store // approver signature copies (nil: approvals record the version only)
 	if store, err := objectstore.New("projects", objectstore.FromEnv()); err != nil {
 		log.Warn("object storage not configured; attachments are unavailable", zap.Error(err))
 	} else if store.Remote() {
 		attachmentStore = store
+		objStore = store
 	} else {
 		log.Warn("object storage endpoint not set; attachment uploads are unavailable")
 	}
@@ -313,9 +316,19 @@ func New(ctx context.Context) (*App, error) {
 		MaxBytes: cfg.Attachments.MaxBytes, AllowedTypes: cfg.Attachments.AllowedTypes, UploadTTL: cfg.Attachments.UploadTTL,
 	}, log).WithRealtime(liveHub)
 	// Tender documents use the same bucket and limits as attachments.
+	// Approver signatures: auth-api owns each user's signature; an approved change request or
+	// tender section keeps a fixed private copy in this service's object storage (key + version in
+	// the record's metadata), and the change request PDF prints it.
+	signatureSvc := signatures.New(cfg.Auth.ServiceURL, cfg.Auth.APIKey, objStore, log)
+	if signatureSvc == nil {
+		log.Warn("no INTERNAL_SERVICE_KEY: approvals carry no signature and PDF approver lines stay blank")
+	}
+	if _, err := signatures.SubscribeInvalidation(natsConn, log); err != nil {
+		log.Warn("signature invalidation subscription failed; cached signatures refresh on their TTL", zap.Error(err))
+	}
 	tenderService := tenders.NewService(entClient, cacheClient, log).WithStorage(attachmentStore, tenders.Limits{
 		MaxBytes: cfg.Attachments.MaxBytes, AllowedTypes: cfg.Attachments.AllowedTypes, UploadTTL: cfg.Attachments.UploadTTL,
-	})
+	}).WithSignatures(signatureSvc)
 	syncService := usersync.NewService(cfg.Auth.ServiceURL, cfg.Auth.APIKey, log)
 	authEventsConsumer := usersync.NewAuthEventsConsumer(entClient, log)
 
@@ -341,11 +354,13 @@ func New(ctx context.Context) (*App, error) {
 	// treasury as project budgets), templates; the system templates are seeded like the RBAC seed.
 	// Workload capacity comes from ERP (work shift minus leave and holidays) where ERP holds a
 	// person's hours, else from the tenant's capacity settings.
-	planningService := planning.NewService(entClient, taskService, treasuryClient, log).WithERP(erpClient)
+	planningService := planning.NewService(entClient, taskService, treasuryClient, log).WithERP(erpClient).
+		WithSignatures(signatureSvc)
 	if err := planning.SeedSystemTemplates(ctx, entClient); err != nil {
 		log.Warn("system project templates seed at startup failed", zap.Error(err))
 	}
-	planningHandler := handlers.NewPlanningHandler(log, planningService, taskService)
+	planningHandler := handlers.NewPlanningHandler(log, planningService, taskService).
+		WithTenants(handlers.NewTenantResolver(cacheClient, cfg.Auth.ServiceURL))
 	// A won tender becomes a project (sprint 2): an optional project template, and the bid budget
 	// as a draft treasury project budget after the commit.
 	tenderService.WithConversion(planningService, treasuryClient)

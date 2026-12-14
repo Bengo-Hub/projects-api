@@ -29,10 +29,18 @@ type PlanningHandler struct {
 	log   *zap.Logger
 	svc   *planning.Service
 	tasks *tasks.Service
+	// tenants names and colours the change request PDF (WithTenants; nil: the slug, no colour).
+	tenants TenantDetails
 }
 
 func NewPlanningHandler(log *zap.Logger, svc *planning.Service, taskSvc *tasks.Service) *PlanningHandler {
 	return &PlanningHandler{log: log.Named("planning.handler"), svc: svc, tasks: taskSvc}
+}
+
+// WithTenants brands the change request PDF with the tenant's name and colour.
+func (h *PlanningHandler) WithTenants(t TenantDetails) *PlanningHandler {
+	h.tenants = t
+	return h
 }
 
 // PlanningGates are the plan features of the planning routes.
@@ -80,6 +88,7 @@ func (h *PlanningHandler) RegisterRoutes(r chi.Router, g PlanningGates) {
 	r.With(crView).Get("/projects/{projectID}/change-requests", h.ListChangeRequests)
 	r.With(req(rbac.PermChangeRequestsAdd)).Post("/projects/{projectID}/change-requests", h.CreateChangeRequest)
 	r.With(crView).Get("/projects/{projectID}/change-requests/{crID}", h.GetChangeRequest)
+	r.With(crView).Get("/projects/{projectID}/change-requests/{crID}/pdf", h.ChangeRequestPDF)
 	r.With(req(rbac.PermChangeRequestsAdd)).Put("/projects/{projectID}/change-requests/{crID}", h.UpdateChangeRequest)
 	r.With(req(rbac.PermChangeRequestsAdd)).Post("/projects/{projectID}/change-requests/{crID}/withdraw", h.WithdrawChangeRequest)
 	r.With(req(rbac.PermChangeApprovals)).Post("/projects/{projectID}/change-requests/{crID}/approve", h.ApproveChangeRequest)
@@ -697,6 +706,28 @@ func (h *PlanningHandler) decide(w http.ResponseWriter, r *http.Request, approve
 		return
 	}
 	respondJSON(w, http.StatusOK, out)
+}
+
+// ChangeRequestPDF renders the change request with its decision and sign-off. An approved request
+// prints the approver's signature above their line: the fixed copy kept at approval, or their
+// current saved signature for an approval made before copies existed; none prints a blank line.
+func (h *PlanningHandler) ChangeRequestPDF(w http.ResponseWriter, r *http.Request) {
+	tenantID, projectID, id, ok := h.crScope(w, r)
+	if !ok {
+		return
+	}
+	doc, err := h.svc.ChangeRequestDocument(r.Context(), tenantID, projectID, id)
+	if err != nil {
+		h.fail(w, err, "load change request failed")
+		return
+	}
+	name, color := pdfBranding(r, h.tenants, h.log)
+	pdf, hash, err := planning.RenderChangeRequestPDF(doc, name, color)
+	if err != nil {
+		serverError(w, h.log, "render change request failed", err)
+		return
+	}
+	writePDF(w, pdf, hash, "change-request-"+id.String()+".pdf")
 }
 
 // ApproveChangeRequest approves: {comment?}.

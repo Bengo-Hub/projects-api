@@ -57,6 +57,9 @@ type Service struct {
 	// capacities keeps each person's answer briefly (erpcapacity.go).
 	erpCap     capacityReader
 	capacities *sharedcache.Local[string, erp.Capacity]
+	// sigs keeps the approver's saved signature on an approved change request and prints it on
+	// the change request PDF (WithSignatures; nil: approvals are unsigned, lines blank).
+	sigs Signatures
 }
 
 // NewService builds the service. tasksSvc sends the live hints for tasks a change request moves;

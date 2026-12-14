@@ -2,8 +2,8 @@ ariga.io/atlas v0.19.1-0.20240203083654-5948b60a8e43 h1:GwdJbXydHCYPedeeLt4x/lrl
 ariga.io/atlas v0.19.1-0.20240203083654-5948b60a8e43/go.mod h1:uj3pm+hUTVN/X5yfdBexHlZv+1Xu5u5ZbZx7+CDavNU=
 entgo.io/ent v0.13.1 h1:uD8QwN1h6SNphdCCzmkMN3feSUzNnVvV/WIkHKMbzOE=
 entgo.io/ent v0.13.1/go.mod h1:qCEmo+biw3ccBn9OyL4ZK5dfpwg++l1Gxwac5B1206A=
-github.com/Bengo-Hub/auth-client v0.20.0 h1:NgtZEK9KwGbVw1pEYz9PQtkHTXyVrONHr4YdyywaXfg=
-github.com/Bengo-Hub/auth-client v0.20.0/go.mod h1:i+YzG6wPeBk/KXh+FSOdA1GPEhbcNB7E4FD2LB+tlqk=
+github.com/Bengo-Hub/auth-client v0.21.0 h1:tTkqCsr05eennc0jNI8RUmVPO0JwbB4TVkV7GjFsfLQ=
+github.com/Bengo-Hub/auth-client v0.21.0/go.mod h1:i+YzG6wPeBk/KXh+FSOdA1GPEhbcNB7E4FD2LB+tlqk=
 github.com/Bengo-Hub/cache v0.5.10 h1:806r7ne78d8RnhExqd5XcYDTjKdoYG6acJ9HV5Fb/T0=
 github.com/Bengo-Hub/cache v0.5.10/go.mod h1:E84NxTCaQD5/Z+9aFlFrg02E+EQaAfYP4UmzxRHgp2A=
 github.com/Bengo-Hub/httpware v0.21.0 h1:4524wtjgCWDSoRs9rclGAYJ+VzgkTTfbdMrwQ9maBF4=

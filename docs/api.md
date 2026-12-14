@@ -721,10 +721,11 @@ A `cost` change needs `budget` or `budget_id`; a `schedule` change needs `date_s
 | GET | `/change-requests` | `change_requests.view` or `change_approvals.manage` | The tenant's requests across the projects the caller may see (`?status=pending` is the approvals queue), paged, newest first |
 | GET | `/projects/{id}/change-requests` | same | Paged, `?status` |
 | POST | `/projects/{id}/change-requests` | `change_requests.add` | `{title, description?, kind (scope, cost or schedule; default scope), date_shifts?, budget?, budget_id?}`. 201, status pending. Event `project.change_request.submitted` |
-| GET | `/projects/{id}/change-requests/{crId}` | view | One request. Rows: `{id, project_id, title, description, kind, status, requested_by, requested_by_name, decided_by, decided_by_name, decided_at, decision_comment, metadata, created_at, updated_at}` |
+| GET | `/projects/{id}/change-requests/{crId}` | view | One request. Rows: `{id, project_id, title, description, kind, status, requested_by, requested_by_name, decided_by, decided_by_name, decided_by_signed, decided_at, decision_comment, metadata, created_at, updated_at}`. `decided_by_signed` is true when the approver's saved signature was kept at approval (`metadata.signature_version`, `metadata.signature_key`) |
+| GET | `/projects/{id}/change-requests/{crId}/pdf` | view | The request, its decision and a sign-off block as an A4 PDF (`application/pdf`, `X-Document-SHA256`). An approved request prints the approver's signature above their line: the copy kept at approval, or their current saved signature for an approval made before copies existed. No signature prints a blank line |
 | PUT | `/projects/{id}/change-requests/{crId}` | `change_requests.add` (own) or `.manage` | Pending only (409 `change_request_not_pending`). Absent fields stay; `budget: null` removes it, `budget_id: ""` unlinks. 403 `not_requester` for someone else's without manage. Event `project.change_request.updated` |
 | POST | `/projects/{id}/change-requests/{crId}/withdraw` | same | Pending only. Event `project.change_request.withdrawn` |
-| POST | `/projects/{id}/change-requests/{crId}/approve` | `change_approvals.manage` | `{comment?}`. Applies the shifts, then pushes the budget; the answer carries `metadata.treasury`. Event `project.change_request.approved` |
+| POST | `/projects/{id}/change-requests/{crId}/approve` | `change_approvals.manage` | `{comment?}`. Keeps the approver's saved signature (see "Approver signatures" in architecture.md), applies the shifts, then pushes the budget; the answer carries `metadata.treasury`. No saved signature still approves. Event `project.change_request.approved` |
 | POST | `/projects/{id}/change-requests/{crId}/reject` | `change_approvals.manage` | `{comment}` required. Event `project.change_request.rejected` |
 | POST | `/projects/{id}/change-requests/{crId}/push-budget` | `change_approvals.manage` | Retries a `failed` (or stuck `pushing` for two minutes) push. 409 `budget_push_done`, `budget_push_in_progress` or `budget_push_not_needed` otherwise. Event `project.change_request.budget_pushed` on every finished attempt |
 
@@ -882,7 +883,7 @@ be moved by hand to draft, evaluating or cancelled. `GET
 | POST | `/tenders/{id}/decision` | manage | Go/no-go, below |
 | GET, POST | `/tenders/{id}/sections` | view, manage | Sections, below. The list answers `{data, summary: {total, by_status, ready}}` |
 | PUT, DELETE | `/tenders/{id}/sections/{sectionID}` | view (the service checks the assignee), manage | |
-| POST | `/tenders/{id}/sections/{sectionID}/submit`, `/approve`, `/request-changes` | view (the service checks who) | `request-changes` needs `{comment}` |
+| POST | `/tenders/{id}/sections/{sectionID}/submit`, `/approve`, `/request-changes` | view (the service checks who) | `request-changes` needs `{comment}`. `approve` keeps the reviewer's saved signature in the section's `metadata` and the row answers `reviewed_by_signed`; `request-changes` clears it |
 | GET, POST | `/tenders/{id}/submissions` | view, manage | Submissions, below |
 | POST | `/tenders/{id}/outcome` | manage | Outcome, below |
 | POST | `/tenders/{id}/convert` | manage and `projects.projects.add` | Conversion, below. A `template_id` also needs `projects.templates.view` |

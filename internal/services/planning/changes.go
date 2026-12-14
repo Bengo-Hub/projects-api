@@ -21,6 +21,7 @@ import (
 	entchange "github.com/bengobox/projects-service/internal/ent/projectchangerequest"
 	"github.com/bengobox/projects-service/internal/modules/rbac"
 	"github.com/bengobox/projects-service/internal/platform/events"
+	"github.com/bengobox/projects-service/internal/platform/signatures"
 	"github.com/bengobox/projects-service/internal/platform/treasury"
 	"github.com/bengobox/projects-service/internal/services/activity"
 	"github.com/bengobox/projects-service/internal/services/notify"
@@ -173,6 +174,8 @@ type ChangeRequest struct {
 	*ent.ProjectChangeRequest
 	RequestedByName string `json:"requested_by_name"`
 	DecidedByName   string `json:"decided_by_name"`
+	// DecidedBySigned is true when the approver's saved signature was kept at approval.
+	DecidedBySigned bool `json:"decided_by_signed"`
 }
 
 func (s *Service) named(ctx context.Context, tenantID uuid.UUID, rows []*ent.ProjectChangeRequest) ([]ChangeRequest, error) {
@@ -192,6 +195,7 @@ func (s *Service) named(ctx context.Context, tenantID uuid.UUID, rows []*ent.Pro
 		out[i] = ChangeRequest{ProjectChangeRequest: r, RequestedByName: names[r.RequestedBy].Label()}
 		if r.DecidedBy != nil {
 			out[i].DecidedByName = names[*r.DecidedBy].Label()
+			out[i].DecidedBySigned = r.Status == CRApproved && signatures.Signed(r.Metadata)
 		}
 	}
 	return out, nil
@@ -465,6 +469,10 @@ func (s *Service) Decide(ctx context.Context, tenantID, projectID, id uuid.UUID,
 	if len([]rune(comment)) > 2000 {
 		return ChangeRequest{}, ValidationError("the comment is at most 2000 characters")
 	}
+	// An approval is a sign-off: keep a fixed copy of the approver's saved signature. None saved
+	// (or auth-api down) approves unsigned and the PDF prints a blank line. Captured before the
+	// transaction opens, so auth-api latency never holds the row lock.
+	sig := s.captureSignature(ctx, tenantID, decider, approve)
 	var r *ent.ProjectChangeRequest
 	var moved []*ent.Task
 	push := false
@@ -486,6 +494,7 @@ func (s *Service) Decide(ctx context.Context, tenantID, projectID, id uuid.UUID,
 		status, event := CRRejected, EventCRRejected
 		if approve {
 			status, event = CRApproved, EventCRApproved
+			meta = sig.Metadata(meta)
 			if shifts := shiftsOf(cur.Metadata); len(shifts) > 0 {
 				if moved, err = tasks.ShiftDatesTx(ctx, tx, tenantID, projectID, shifts, map[string]any{"change_request_id": id.String()}); err != nil {
 					return err

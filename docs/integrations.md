@@ -47,6 +47,16 @@ This document provides detailed integration information for all external service
 - `auth.user.deactivated` - Deactivate local user
 - `auth.tenant.created` - Initialize tenant in projects system
 - `auth.tenant.updated` - Update tenant metadata
+- `auth.user.signature_updated` (2026-12-14) - `platform/signatures.SubscribeInvalidation` drops
+  the user's cached signature metadata on every pod (plain core NATS subscription, not a queue
+  group, because each pod holds its own cache); fixed copies on approvals are never touched
+
+**Saved signatures (2026-12-14)**:
+- `GET {AUTH_SERVICE_URL}/api/v1/s2s/users/{user_id}/signature?tenant_id=` (`X-API-Key:
+  INTERNAL_SERVICE_KEY`) through the shared auth-client `SignatureClient` (v0.21.0): the
+  approver's saved signature when a change request or tender section is approved, and for older
+  approvals when the change request PDF renders. Metadata is cached 5 minutes, the image by
+  version in memory. See "Approver signatures" in architecture.md.
 
 **Data Synchronization**:
 - User data cached locally in `users` table

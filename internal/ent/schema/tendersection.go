@@ -34,6 +34,8 @@ func (TenderSection) Fields() []ent.Field {
 		field.UUID("reviewed_by", uuid.UUID{}).Optional().Nillable(),
 		field.Time("reviewed_at").Optional().Nillable(),
 		field.Text("review_comment").Optional(),
+		field.JSON("metadata", map[string]any{}).Optional().
+			Comment("signature_version + signature_key: the reviewer's signature at approval, a fixed private copy in object storage"),
 		field.UUID("created_by", uuid.UUID{}).Optional().Nillable(),
 		field.Time("created_at").Default(time.Now).Immutable(),
 		field.Time("updated_at").Default(time.Now).UpdateDefault(time.Now),

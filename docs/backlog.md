@@ -16,6 +16,20 @@
 - Shared libs behind: auth-client (old replace), httpware, cache, pagination, shared-events, shared-service-client.
 - `GET /` redirected to Swagger, which is not mounted.
 
+## Approver signatures (built 2026-12-14)
+
+Done: an approved change request or tender section keeps a fixed private copy of the approver's
+auth-api signature (key and version in the record's metadata), and the new change request PDF
+prints it on the "Approved by" line. See "Approver signatures" in `docs/architecture.md`.
+
+Open:
+- Signature copies (`projects/<tenant>/signatures/...`) stay in object storage when a tenant is
+  purged, because nothing here deletes tenant media yet. Add them with attachments when the purge
+  lands. Source: 2026-12-14 signatures work.
+- The tender go/no-go decision, governance decisions and the QA acceptance sign-off do not keep a
+  signature yet. I add them when each gets a printed document. Source: 2026-12-14 signatures work.
+- Tender sections have no PDF that prints the kept copy. Source: 2026-12-14 signatures work.
+
 ## Access management, sprint 17 (built 2026-11-17)
 
 Done: team and role management inside projects (`docs/api.md`, "Team, roles and access";

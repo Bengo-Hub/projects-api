@@ -4,7 +4,7 @@ go 1.26.0
 
 // The auth-client repository publishes the module path github.com/Bengo-Hub/shared-auth-client,
 // so the tagged release is reached through this redirect (the whole fleet does the same).
-replace github.com/Bengo-Hub/shared-auth-client => github.com/Bengo-Hub/auth-client v0.20.0
+replace github.com/Bengo-Hub/shared-auth-client => github.com/Bengo-Hub/auth-client v0.21.0
 
 require (
 	ariga.io/atlas v0.19.1-0.20240203083654-5948b60a8e43

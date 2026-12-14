@@ -257,6 +257,13 @@ func (h *StatusReportHandler) Unshare(w http.ResponseWriter, r *http.Request) {
 
 // branding resolves the tenant's name and colour for a PDF, best effort.
 func (h *StatusReportHandler) branding(r *http.Request) statusreports.Branding {
+	name, color := pdfBranding(r, h.tenants, h.log)
+	return statusreports.Branding{TenantName: name, PrimaryColor: color}
+}
+
+// pdfBranding is the tenant's name and primary colour for a PDF (best effort): the slug when
+// tenants is nil or the lookup fails.
+func pdfBranding(r *http.Request, tenants TenantDetails, log *zap.Logger) (name, color string) {
 	slug := strings.TrimSpace(chi.URLParam(r, "tenantID"))
 	if _, err := uuid.Parse(slug); err == nil {
 		slug = ""
@@ -264,20 +271,19 @@ func (h *StatusReportHandler) branding(r *http.Request) statusreports.Branding {
 			slug = a.Claims.TenantSlug
 		}
 	}
-	b := statusreports.Branding{TenantName: slug}
-	if h.tenants == nil || slug == "" {
-		return b
+	name = slug
+	if tenants == nil || slug == "" {
+		return name, ""
 	}
-	td, err := h.tenants.GetTenantDetails(r.Context(), slug)
+	td, err := tenants.GetTenantDetails(r.Context(), slug)
 	if err != nil {
-		h.log.Debug("tenant details for a status report PDF not read", zap.Error(err))
-		return b
+		log.Debug("tenant details for a PDF not read", zap.Error(err))
+		return name, ""
 	}
 	if td.Name != "" {
-		b.TenantName = td.Name
+		name = td.Name
 	}
-	b.PrimaryColor = sharedcache.GetTenantBranding(td).PrimaryColor
-	return b
+	return name, sharedcache.GetTenantBranding(td).PrimaryColor
 }
 
 func (h *StatusReportHandler) PDF(w http.ResponseWriter, r *http.Request) {

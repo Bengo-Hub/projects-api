@@ -11,6 +11,7 @@ import (
 
 	"github.com/bengobox/projects-service/internal/ent"
 	enttendersection "github.com/bengobox/projects-service/internal/ent/tendersection"
+	"github.com/bengobox/projects-service/internal/platform/signatures"
 	"github.com/bengobox/projects-service/internal/services/activity"
 	"github.com/bengobox/projects-service/internal/services/people"
 	"github.com/bengobox/projects-service/internal/services/tasks"
@@ -53,6 +54,8 @@ type Section struct {
 	*ent.TenderSection
 	AssigneeName string `json:"assignee_name"`
 	ReviewerName string `json:"reviewer_name"`
+	// ReviewedBySigned is true when the reviewer's saved signature was kept at approval.
+	ReviewedBySigned bool `json:"reviewed_by_signed"`
 }
 
 // SectionSummary counts a tender's sections by status; Ready is true when there is at least one
@@ -107,7 +110,7 @@ func (s *Service) named(ctx context.Context, tenantID uuid.UUID, rows []*ent.Ten
 	}
 	out := make([]Section, len(rows))
 	for i, r := range rows {
-		out[i] = Section{TenderSection: r}
+		out[i] = Section{TenderSection: r, ReviewedBySigned: r.Status == SectionApproved && signatures.Signed(r.Metadata)}
 		if r.AssigneeID != nil {
 			out[i].AssigneeName = names[*r.AssigneeID].Label()
 		}
@@ -450,6 +453,9 @@ func (s *Service) ReviewSection(ctx context.Context, tenantID, tenderID, id uuid
 	if len([]rune(comment)) > 2000 {
 		return Section{}, ErrValidation("the comment is at most 2000 characters")
 	}
+	// An approval is a sign-off: keep a fixed copy of the reviewer's saved signature. None saved
+	// (or auth-api down) approves unsigned.
+	sig := s.captureSignature(ctx, tenantID, actor, approve)
 	var sec *ent.TenderSection
 	err := txn.Run(ctx, s.client, func(tx *ent.Tx) error {
 		t, err := lockTender(ctx, tx, tenantID, tenderID)
@@ -476,8 +482,13 @@ func (s *Service) ReviewSection(ctx context.Context, tenantID, tenderID, id uuid
 		if approve {
 			status = SectionApproved
 		}
-		if sec, err = cur.Update().SetStatus(status).SetReviewedBy(actor).SetReviewedAt(time.Now().UTC()).
-			SetReviewComment(comment).Save(ctx); err != nil {
+		// Changes requested (sig is empty) also clears a signature an earlier approval left.
+		upd := cur.Update().SetStatus(status).SetReviewedBy(actor).SetReviewedAt(time.Now().UTC()).
+			SetReviewComment(comment)
+		if meta := sig.Metadata(cur.Metadata); meta != nil {
+			upd = upd.SetMetadata(meta)
+		}
+		if sec, err = upd.Save(ctx); err != nil {
 			return fmt.Errorf("review section: %w", err)
 		}
 		if err := sectionRecord(ctx, tx, sec, activity.ActionUpdated, map[string]any{

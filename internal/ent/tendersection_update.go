@@ -286,6 +286,18 @@ func (tsu *TenderSectionUpdate) ClearReviewComment() *TenderSectionUpdate {
 	return tsu
 }
 
+// SetMetadata sets the "metadata" field.
+func (tsu *TenderSectionUpdate) SetMetadata(m map[string]interface{}) *TenderSectionUpdate {
+	tsu.mutation.SetMetadata(m)
+	return tsu
+}
+
+// ClearMetadata clears the value of the "metadata" field.
+func (tsu *TenderSectionUpdate) ClearMetadata() *TenderSectionUpdate {
+	tsu.mutation.ClearMetadata()
+	return tsu
+}
+
 // SetCreatedBy sets the "created_by" field.
 func (tsu *TenderSectionUpdate) SetCreatedBy(u uuid.UUID) *TenderSectionUpdate {
 	tsu.mutation.SetCreatedBy(u)
@@ -446,6 +458,12 @@ func (tsu *TenderSectionUpdate) sqlSave(ctx context.Context) (n int, err error) 
 	}
 	if tsu.mutation.ReviewCommentCleared() {
 		_spec.ClearField(tendersection.FieldReviewComment, field.TypeString)
+	}
+	if value, ok := tsu.mutation.Metadata(); ok {
+		_spec.SetField(tendersection.FieldMetadata, field.TypeJSON, value)
+	}
+	if tsu.mutation.MetadataCleared() {
+		_spec.ClearField(tendersection.FieldMetadata, field.TypeJSON)
 	}
 	if value, ok := tsu.mutation.CreatedBy(); ok {
 		_spec.SetField(tendersection.FieldCreatedBy, field.TypeUUID, value)
@@ -733,6 +751,18 @@ func (tsuo *TenderSectionUpdateOne) ClearReviewComment() *TenderSectionUpdateOne
 	return tsuo
 }
 
+// SetMetadata sets the "metadata" field.
+func (tsuo *TenderSectionUpdateOne) SetMetadata(m map[string]interface{}) *TenderSectionUpdateOne {
+	tsuo.mutation.SetMetadata(m)
+	return tsuo
+}
+
+// ClearMetadata clears the value of the "metadata" field.
+func (tsuo *TenderSectionUpdateOne) ClearMetadata() *TenderSectionUpdateOne {
+	tsuo.mutation.ClearMetadata()
+	return tsuo
+}
+
 // SetCreatedBy sets the "created_by" field.
 func (tsuo *TenderSectionUpdateOne) SetCreatedBy(u uuid.UUID) *TenderSectionUpdateOne {
 	tsuo.mutation.SetCreatedBy(u)
@@ -923,6 +953,12 @@ func (tsuo *TenderSectionUpdateOne) sqlSave(ctx context.Context) (_node *TenderS
 	}
 	if tsuo.mutation.ReviewCommentCleared() {
 		_spec.ClearField(tendersection.FieldReviewComment, field.TypeString)
+	}
+	if value, ok := tsuo.mutation.Metadata(); ok {
+		_spec.SetField(tendersection.FieldMetadata, field.TypeJSON, value)
+	}
+	if tsuo.mutation.MetadataCleared() {
+		_spec.ClearField(tendersection.FieldMetadata, field.TypeJSON)
 	}
 	if value, ok := tsuo.mutation.CreatedBy(); ok {
 		_spec.SetField(tendersection.FieldCreatedBy, field.TypeUUID, value)

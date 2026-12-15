@@ -42,6 +42,8 @@ const (
 	FieldReviewedAt = "reviewed_at"
 	// FieldReviewComment holds the string denoting the review_comment field in the database.
 	FieldReviewComment = "review_comment"
+	// FieldMetadata holds the string denoting the metadata field in the database.
+	FieldMetadata = "metadata"
 	// FieldCreatedBy holds the string denoting the created_by field in the database.
 	FieldCreatedBy = "created_by"
 	// FieldCreatedAt holds the string denoting the created_at field in the database.
@@ -69,6 +71,7 @@ var Columns = []string{
 	FieldReviewedBy,
 	FieldReviewedAt,
 	FieldReviewComment,
+	FieldMetadata,
 	FieldCreatedBy,
 	FieldCreatedAt,
 	FieldUpdatedAt,

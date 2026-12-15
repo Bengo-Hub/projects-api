@@ -890,6 +890,16 @@ func ReviewCommentContainsFold(v string) predicate.TenderSection {
 	return predicate.TenderSection(sql.FieldContainsFold(FieldReviewComment, v))
 }
 
+// MetadataIsNil applies the IsNil predicate on the "metadata" field.
+func MetadataIsNil() predicate.TenderSection {
+	return predicate.TenderSection(sql.FieldIsNull(FieldMetadata))
+}
+
+// MetadataNotNil applies the NotNil predicate on the "metadata" field.
+func MetadataNotNil() predicate.TenderSection {
+	return predicate.TenderSection(sql.FieldNotNull(FieldMetadata))
+}
+
 // CreatedByEQ applies the EQ predicate on the "created_by" field.
 func CreatedByEQ(v uuid.UUID) predicate.TenderSection {
 	return predicate.TenderSection(sql.FieldEQ(FieldCreatedBy, v))

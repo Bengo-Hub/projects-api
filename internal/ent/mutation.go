@@ -41122,6 +41122,7 @@ type TenderSectionMutation struct {
 	reviewed_by    *uuid.UUID
 	reviewed_at    *time.Time
 	review_comment *string
+	metadata       *map[string]interface{}
 	created_by     *uuid.UUID
 	created_at     *time.Time
 	updated_at     *time.Time
@@ -41876,6 +41877,55 @@ func (m *TenderSectionMutation) ResetReviewComment() {
 	delete(m.clearedFields, tendersection.FieldReviewComment)
 }
 
+// SetMetadata sets the "metadata" field.
+func (m *TenderSectionMutation) SetMetadata(value map[string]interface{}) {
+	m.metadata = &value
+}
+
+// Metadata returns the value of the "metadata" field in the mutation.
+func (m *TenderSectionMutation) Metadata() (r map[string]interface{}, exists bool) {
+	v := m.metadata
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldMetadata returns the old "metadata" field's value of the TenderSection entity.
+// If the TenderSection object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *TenderSectionMutation) OldMetadata(ctx context.Context) (v map[string]interface{}, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldMetadata is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldMetadata requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldMetadata: %w", err)
+	}
+	return oldValue.Metadata, nil
+}
+
+// ClearMetadata clears the value of the "metadata" field.
+func (m *TenderSectionMutation) ClearMetadata() {
+	m.metadata = nil
+	m.clearedFields[tendersection.FieldMetadata] = struct{}{}
+}
+
+// MetadataCleared returns if the "metadata" field was cleared in this mutation.
+func (m *TenderSectionMutation) MetadataCleared() bool {
+	_, ok := m.clearedFields[tendersection.FieldMetadata]
+	return ok
+}
+
+// ResetMetadata resets all changes to the "metadata" field.
+func (m *TenderSectionMutation) ResetMetadata() {
+	m.metadata = nil
+	delete(m.clearedFields, tendersection.FieldMetadata)
+}
+
 // SetCreatedBy sets the "created_by" field.
 func (m *TenderSectionMutation) SetCreatedBy(u uuid.UUID) {
 	m.created_by = &u
@@ -42031,7 +42081,7 @@ func (m *TenderSectionMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *TenderSectionMutation) Fields() []string {
-	fields := make([]string, 0, 17)
+	fields := make([]string, 0, 18)
 	if m.tenant_id != nil {
 		fields = append(fields, tendersection.FieldTenantID)
 	}
@@ -42073,6 +42123,9 @@ func (m *TenderSectionMutation) Fields() []string {
 	}
 	if m.review_comment != nil {
 		fields = append(fields, tendersection.FieldReviewComment)
+	}
+	if m.metadata != nil {
+		fields = append(fields, tendersection.FieldMetadata)
 	}
 	if m.created_by != nil {
 		fields = append(fields, tendersection.FieldCreatedBy)
@@ -42119,6 +42172,8 @@ func (m *TenderSectionMutation) Field(name string) (ent.Value, bool) {
 		return m.ReviewedAt()
 	case tendersection.FieldReviewComment:
 		return m.ReviewComment()
+	case tendersection.FieldMetadata:
+		return m.Metadata()
 	case tendersection.FieldCreatedBy:
 		return m.CreatedBy()
 	case tendersection.FieldCreatedAt:
@@ -42162,6 +42217,8 @@ func (m *TenderSectionMutation) OldField(ctx context.Context, name string) (ent.
 		return m.OldReviewedAt(ctx)
 	case tendersection.FieldReviewComment:
 		return m.OldReviewComment(ctx)
+	case tendersection.FieldMetadata:
+		return m.OldMetadata(ctx)
 	case tendersection.FieldCreatedBy:
 		return m.OldCreatedBy(ctx)
 	case tendersection.FieldCreatedAt:
@@ -42275,6 +42332,13 @@ func (m *TenderSectionMutation) SetField(name string, value ent.Value) error {
 		}
 		m.SetReviewComment(v)
 		return nil
+	case tendersection.FieldMetadata:
+		v, ok := value.(map[string]interface{})
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetMetadata(v)
+		return nil
 	case tendersection.FieldCreatedBy:
 		v, ok := value.(uuid.UUID)
 		if !ok {
@@ -42368,6 +42432,9 @@ func (m *TenderSectionMutation) ClearedFields() []string {
 	if m.FieldCleared(tendersection.FieldReviewComment) {
 		fields = append(fields, tendersection.FieldReviewComment)
 	}
+	if m.FieldCleared(tendersection.FieldMetadata) {
+		fields = append(fields, tendersection.FieldMetadata)
+	}
 	if m.FieldCleared(tendersection.FieldCreatedBy) {
 		fields = append(fields, tendersection.FieldCreatedBy)
 	}
@@ -42411,6 +42478,9 @@ func (m *TenderSectionMutation) ClearField(name string) error {
 		return nil
 	case tendersection.FieldReviewComment:
 		m.ClearReviewComment()
+		return nil
+	case tendersection.FieldMetadata:
+		m.ClearMetadata()
 		return nil
 	case tendersection.FieldCreatedBy:
 		m.ClearCreatedBy()
@@ -42464,6 +42534,9 @@ func (m *TenderSectionMutation) ResetField(name string) error {
 		return nil
 	case tendersection.FieldReviewComment:
 		m.ResetReviewComment()
+		return nil
+	case tendersection.FieldMetadata:
+		m.ResetMetadata()
 		return nil
 	case tendersection.FieldCreatedBy:
 		m.ResetCreatedBy()

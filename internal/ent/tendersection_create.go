@@ -196,6 +196,12 @@ func (tsc *TenderSectionCreate) SetNillableReviewComment(s *string) *TenderSecti
 	return tsc
 }
 
+// SetMetadata sets the "metadata" field.
+func (tsc *TenderSectionCreate) SetMetadata(m map[string]interface{}) *TenderSectionCreate {
+	tsc.mutation.SetMetadata(m)
+	return tsc
+}
+
 // SetCreatedBy sets the "created_by" field.
 func (tsc *TenderSectionCreate) SetCreatedBy(u uuid.UUID) *TenderSectionCreate {
 	tsc.mutation.SetCreatedBy(u)
@@ -428,6 +434,10 @@ func (tsc *TenderSectionCreate) createSpec() (*TenderSection, *sqlgraph.CreateSp
 	if value, ok := tsc.mutation.ReviewComment(); ok {
 		_spec.SetField(tendersection.FieldReviewComment, field.TypeString, value)
 		_node.ReviewComment = value
+	}
+	if value, ok := tsc.mutation.Metadata(); ok {
+		_spec.SetField(tendersection.FieldMetadata, field.TypeJSON, value)
+		_node.Metadata = value
 	}
 	if value, ok := tsc.mutation.CreatedBy(); ok {
 		_spec.SetField(tendersection.FieldCreatedBy, field.TypeUUID, value)
@@ -718,6 +728,24 @@ func (u *TenderSectionUpsert) UpdateReviewComment() *TenderSectionUpsert {
 // ClearReviewComment clears the value of the "review_comment" field.
 func (u *TenderSectionUpsert) ClearReviewComment() *TenderSectionUpsert {
 	u.SetNull(tendersection.FieldReviewComment)
+	return u
+}
+
+// SetMetadata sets the "metadata" field.
+func (u *TenderSectionUpsert) SetMetadata(v map[string]interface{}) *TenderSectionUpsert {
+	u.Set(tendersection.FieldMetadata, v)
+	return u
+}
+
+// UpdateMetadata sets the "metadata" field to the value that was provided on create.
+func (u *TenderSectionUpsert) UpdateMetadata() *TenderSectionUpsert {
+	u.SetExcluded(tendersection.FieldMetadata)
+	return u
+}
+
+// ClearMetadata clears the value of the "metadata" field.
+func (u *TenderSectionUpsert) ClearMetadata() *TenderSectionUpsert {
+	u.SetNull(tendersection.FieldMetadata)
 	return u
 }
 
@@ -1065,6 +1093,27 @@ func (u *TenderSectionUpsertOne) UpdateReviewComment() *TenderSectionUpsertOne {
 func (u *TenderSectionUpsertOne) ClearReviewComment() *TenderSectionUpsertOne {
 	return u.Update(func(s *TenderSectionUpsert) {
 		s.ClearReviewComment()
+	})
+}
+
+// SetMetadata sets the "metadata" field.
+func (u *TenderSectionUpsertOne) SetMetadata(v map[string]interface{}) *TenderSectionUpsertOne {
+	return u.Update(func(s *TenderSectionUpsert) {
+		s.SetMetadata(v)
+	})
+}
+
+// UpdateMetadata sets the "metadata" field to the value that was provided on create.
+func (u *TenderSectionUpsertOne) UpdateMetadata() *TenderSectionUpsertOne {
+	return u.Update(func(s *TenderSectionUpsert) {
+		s.UpdateMetadata()
+	})
+}
+
+// ClearMetadata clears the value of the "metadata" field.
+func (u *TenderSectionUpsertOne) ClearMetadata() *TenderSectionUpsertOne {
+	return u.Update(func(s *TenderSectionUpsert) {
+		s.ClearMetadata()
 	})
 }
 
@@ -1584,6 +1633,27 @@ func (u *TenderSectionUpsertBulk) UpdateReviewComment() *TenderSectionUpsertBulk
 func (u *TenderSectionUpsertBulk) ClearReviewComment() *TenderSectionUpsertBulk {
 	return u.Update(func(s *TenderSectionUpsert) {
 		s.ClearReviewComment()
+	})
+}
+
+// SetMetadata sets the "metadata" field.
+func (u *TenderSectionUpsertBulk) SetMetadata(v map[string]interface{}) *TenderSectionUpsertBulk {
+	return u.Update(func(s *TenderSectionUpsert) {
+		s.SetMetadata(v)
+	})
+}
+
+// UpdateMetadata sets the "metadata" field to the value that was provided on create.
+func (u *TenderSectionUpsertBulk) UpdateMetadata() *TenderSectionUpsertBulk {
+	return u.Update(func(s *TenderSectionUpsert) {
+		s.UpdateMetadata()
+	})
+}
+
+// ClearMetadata clears the value of the "metadata" field.
+func (u *TenderSectionUpsertBulk) ClearMetadata() *TenderSectionUpsertBulk {
+	return u.Update(func(s *TenderSectionUpsert) {
+		s.ClearMetadata()
 	})
 }
 

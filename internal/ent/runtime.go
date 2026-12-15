@@ -1181,11 +1181,11 @@ func init() {
 	// tendersection.DefaultStatus holds the default value on creation for the status field.
 	tendersection.DefaultStatus = tendersectionDescStatus.Default.(string)
 	// tendersectionDescCreatedAt is the schema descriptor for created_at field.
-	tendersectionDescCreatedAt := tendersectionFields[16].Descriptor()
+	tendersectionDescCreatedAt := tendersectionFields[17].Descriptor()
 	// tendersection.DefaultCreatedAt holds the default value on creation for the created_at field.
 	tendersection.DefaultCreatedAt = tendersectionDescCreatedAt.Default.(func() time.Time)
 	// tendersectionDescUpdatedAt is the schema descriptor for updated_at field.
-	tendersectionDescUpdatedAt := tendersectionFields[17].Descriptor()
+	tendersectionDescUpdatedAt := tendersectionFields[18].Descriptor()
 	// tendersection.DefaultUpdatedAt holds the default value on creation for the updated_at field.
 	tendersection.DefaultUpdatedAt = tendersectionDescUpdatedAt.Default.(func() time.Time)
 	// tendersection.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.

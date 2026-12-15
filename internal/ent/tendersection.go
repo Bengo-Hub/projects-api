@@ -3,6 +3,7 @@
 package ent
 
 import (
+	"encoding/json"
 	"fmt"
 	"strings"
 	"time"
@@ -46,6 +47,8 @@ type TenderSection struct {
 	ReviewedAt *time.Time `json:"reviewed_at,omitempty"`
 	// ReviewComment holds the value of the "review_comment" field.
 	ReviewComment string `json:"review_comment,omitempty"`
+	// signature_version + signature_key: the reviewer's signature at approval, a fixed private copy in object storage
+	Metadata map[string]interface{} `json:"metadata,omitempty"`
 	// CreatedBy holds the value of the "created_by" field.
 	CreatedBy *uuid.UUID `json:"created_by,omitempty"`
 	// CreatedAt holds the value of the "created_at" field.
@@ -62,6 +65,8 @@ func (*TenderSection) scanValues(columns []string) ([]any, error) {
 		switch columns[i] {
 		case tendersection.FieldAssigneeID, tendersection.FieldReviewerID, tendersection.FieldDocumentID, tendersection.FieldReviewedBy, tendersection.FieldCreatedBy:
 			values[i] = &sql.NullScanner{S: new(uuid.UUID)}
+		case tendersection.FieldMetadata:
+			values[i] = new([]byte)
 		case tendersection.FieldPosition:
 			values[i] = new(sql.NullInt64)
 		case tendersection.FieldTitle, tendersection.FieldDescription, tendersection.FieldStatus, tendersection.FieldReviewComment:
@@ -182,6 +187,14 @@ func (ts *TenderSection) assignValues(columns []string, values []any) error {
 			} else if value.Valid {
 				ts.ReviewComment = value.String
 			}
+		case tendersection.FieldMetadata:
+			if value, ok := values[i].(*[]byte); !ok {
+				return fmt.Errorf("unexpected type %T for field metadata", values[i])
+			} else if value != nil && len(*value) > 0 {
+				if err := json.Unmarshal(*value, &ts.Metadata); err != nil {
+					return fmt.Errorf("unmarshal field metadata: %w", err)
+				}
+			}
 		case tendersection.FieldCreatedBy:
 			if value, ok := values[i].(*sql.NullScanner); !ok {
 				return fmt.Errorf("unexpected type %T for field created_by", values[i])
@@ -292,6 +305,9 @@ func (ts *TenderSection) String() string {
 	builder.WriteString(", ")
 	builder.WriteString("review_comment=")
 	builder.WriteString(ts.ReviewComment)
+	builder.WriteString(", ")
+	builder.WriteString("metadata=")
+	builder.WriteString(fmt.Sprintf("%v", ts.Metadata))
 	builder.WriteString(", ")
 	if v := ts.CreatedBy; v != nil {
 		builder.WriteString("created_by=")

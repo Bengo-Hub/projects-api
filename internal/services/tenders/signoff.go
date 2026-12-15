@@ -8,11 +8,13 @@ import (
 	"github.com/bengobox/projects-service/internal/platform/signatures"
 )
 
-// SignatureCapturer keeps a fixed private copy of an approver's saved signature at sign-off
+// SignatureCapturer keeps a fixed private copy of an approver's saved signature at sign-off and
+// answers the image to print for an approval
 // (platform/signatures.Service, valid as a nil pointer). An empty Copy means none: the approval
 // goes ahead unsigned.
 type SignatureCapturer interface {
 	Capture(ctx context.Context, tenantID, userID uuid.UUID) signatures.Copy
+	ForRecord(ctx context.Context, tenantID, userID uuid.UUID, c signatures.Copy) []byte
 }
 
 // WithSignatures makes every section approval keep the reviewer's signature: a fixed private copy

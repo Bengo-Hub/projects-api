@@ -5,6 +5,7 @@ import (
 	"errors"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/Bengo-Hub/httpware/objectstore"
 	"github.com/google/uuid"
@@ -30,6 +31,8 @@ type fakeStore struct {
 	remote  bool
 	putErr  error
 	objects map[string][]byte
+
+	deletes, delFailures int
 }
 
 func (f *fakeStore) Remote() bool { return f.remote }
@@ -87,8 +90,8 @@ func TestCaptureWithoutSignatureOrStorage(t *testing.T) {
 	tenant, user := uuid.New(), uuid.New()
 
 	none := newTestService(&fakeSource{}, &fakeStore{remote: true, objects: map[string][]byte{}})
-	if c := none.Capture(context.Background(), tenant, user); c != (Copy{}) {
-		t.Fatalf("no signature should give an empty copy, got %+v", c)
+	if c := none.Capture(context.Background(), tenant, user); c != (Copy{Unsigned: true}) {
+		t.Fatalf("no signature should be recorded as unsigned, got %+v", c)
 	}
 
 	down := newTestService(&fakeSource{err: errors.New("auth-api down")}, &fakeStore{remote: true, objects: map[string][]byte{}})
@@ -131,6 +134,72 @@ func TestForRecordFallsBackForOlderApprovals(t *testing.T) {
 	// A key this service does not own is never read.
 	if got := s.ForRecord(context.Background(), tenant, user, Copy{Version: "v1", Key: "erp/other.png"}); got != nil {
 		t.Fatalf("a foreign key should print blank")
+	}
+}
+
+// An approval never shows a signature its approver did not use.
+func TestForRecordNeverPrintsALaterSignature(t *testing.T) {
+	ctx, tenant, user := context.Background(), uuid.New(), uuid.New()
+	src := &fakeSource{}
+	st := &fakeStore{remote: true, objects: map[string][]byte{}}
+	s := newTestService(src, st)
+
+	// Approved without a signature, which is saved afterwards.
+	rec := s.Capture(ctx, tenant, user).Metadata(map[string]any{"note": "kept"})
+	src.png, src.version = tinyPNG, "v1"
+	if got := s.ForRecord(ctx, tenant, user, FromMetadata(rec)); got != nil {
+		t.Fatalf("an unsigned approval printed a signature saved later")
+	}
+
+	// The copy could not be stored: prints only while the version is unchanged.
+	st.putErr = errors.New("r2")
+	rec = s.Capture(ctx, tenant, user).Metadata(rec)
+	if got := s.ForRecord(ctx, tenant, user, FromMetadata(rec)); string(got) != string(tinyPNG) {
+		t.Fatalf("the same version should still print")
+	}
+	src.version = "v2"
+	if got := s.ForRecord(ctx, tenant, user, FromMetadata(rec)); got != nil {
+		t.Fatalf("a replaced signature printed on an older approval")
+	}
+}
+
+type slowSource struct{ release chan struct{} }
+
+func (f slowSource) UserSignatureInTenant(context.Context, string, string) ([]byte, string, error) {
+	<-f.release // like the auth client, ignores the caller's deadline
+	return tinyPNG, "v1", nil
+}
+func (slowSource) Invalidate(string) {}
+
+func TestCaptureStopsWaitingForASlowAuthAPI(t *testing.T) {
+	old := lookupTimeout
+	lookupTimeout = 20 * time.Millisecond
+	src := slowSource{release: make(chan struct{})}
+	t.Cleanup(func() { lookupTimeout = old; close(src.release) })
+	s := &Service{src: src, log: zap.NewNop()}
+
+	done := make(chan Copy, 1)
+	go func() { done <- s.Capture(context.Background(), uuid.New(), uuid.New()) }()
+	select {
+	case c := <-done:
+		if c != (Copy{}) {
+			t.Fatalf("an unanswered lookup is not a signature or an unsigned approval: %+v", c)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("the approval waited on auth-api past its limit")
+	}
+}
+
+func TestUnsignedMarkerIsReplacedAndCleared(t *testing.T) {
+	m := Copy{Unsigned: true}.Metadata(nil)
+	if !FromMetadata(m).Unsigned || Signed(m) {
+		t.Fatalf("marker = %v", m)
+	}
+	if again := (Copy{Version: "v1", Key: "k"}).Metadata(m); again[MetaUnsigned] != nil || !Signed(again) {
+		t.Fatalf("signing must remove the marker: %v", again)
+	}
+	if cleared := (Copy{}).Metadata(m); len(cleared) != 0 {
+		t.Fatalf("a fresh copy of the record must carry no marker: %v", cleared)
 	}
 }
 

@@ -20,15 +20,12 @@
 
 Done: an approved change request or tender section keeps a fixed private copy of the approver's
 auth-api signature (key and version in the record's metadata), and the new change request PDF
-prints it on the "Approved by" line. See "Approver signatures" in `docs/architecture.md`.
+prints it on the "Approved by" line. Since 2026-12-15 the bid sections PDF prints the reviewers'
+signatures, and a tenant purge deletes the copies before the rows. See "Approver signatures" in `docs/architecture.md`.
 
 Open:
-- Signature copies (`projects/<tenant>/signatures/...`) stay in object storage when a tenant is
-  purged, because nothing here deletes tenant media yet. Add them with attachments when the purge
-  lands. Source: 2026-12-14 signatures work.
 - The tender go/no-go decision, governance decisions and the QA acceptance sign-off do not keep a
   signature yet. I add them when each gets a printed document. Source: 2026-12-14 signatures work.
-- Tender sections have no PDF that prints the kept copy. Source: 2026-12-14 signatures work.
 
 ## Access management, sprint 17 (built 2026-11-17)
 

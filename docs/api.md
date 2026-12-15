@@ -882,6 +882,7 @@ be moved by hand to draft, evaluating or cancelled. `GET
 | GET | `/tenders/{id}/evaluation-summary` | view | `{count, average_score, min_score, max_score, evaluators: [{evaluator_id, name, score, evaluated_at}], default_criteria, criteria_note, default_threshold}` in one aggregate |
 | POST | `/tenders/{id}/decision` | manage | Go/no-go, below |
 | GET, POST | `/tenders/{id}/sections` | view, manage | Sections, below. The list answers `{data, summary: {total, by_status, ready}}` |
+| GET | `/tenders/{id}/sections/pdf` | view | The bid sections as a PDF: each section with its review, then the reviewers' sign-off with the signature each approved with |
 | PUT, DELETE | `/tenders/{id}/sections/{sectionID}` | view (the service checks the assignee), manage | |
 | POST | `/tenders/{id}/sections/{sectionID}/submit`, `/approve`, `/request-changes` | view (the service checks who) | `request-changes` needs `{comment}`. `approve` keeps the reviewer's saved signature in the section's `metadata` and the row answers `reviewed_by_signed`; `request-changes` clears it |
 | GET, POST | `/tenders/{id}/submissions` | view, manage | Submissions, below |

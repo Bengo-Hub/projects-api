@@ -164,6 +164,26 @@ func (h *TenderHandler) ListSections(w http.ResponseWriter, r *http.Request) {
 	respondJSON(w, http.StatusOK, map[string]any{"data": items, "summary": summary})
 }
 
+// SectionsPDF renders the bid sections with their reviews and the reviewers' signatures.
+func (h *TenderHandler) SectionsPDF(w http.ResponseWriter, r *http.Request) {
+	tenantID, tenderID, ok := tenderParams(w, r)
+	if !ok {
+		return
+	}
+	doc, err := h.svc.SectionsDocument(r.Context(), tenantID, tenderID)
+	if err != nil {
+		h.writeErr(w, err, "tender not found", "load tender sections failed")
+		return
+	}
+	name, color := pdfBranding(r, h.tenants, h.log)
+	pdf, hash, err := tenders.RenderSectionsPDF(doc, name, color)
+	if err != nil {
+		serverError(w, h.log, "render tender sections failed", err)
+		return
+	}
+	writePDF(w, pdf, hash, "bid-sections-"+tenderID.String()+".pdf")
+}
+
 // CreateSection adds a section.
 func (h *TenderHandler) CreateSection(w http.ResponseWriter, r *http.Request) {
 	tenantID, tenderID, ok := tenderParams(w, r)

@@ -21,13 +21,20 @@ import (
 
 // TenderHandler handles tender management HTTP endpoints.
 type TenderHandler struct {
-	log *zap.Logger
-	svc *tenders.Service
+	log     *zap.Logger
+	svc     *tenders.Service
+	tenants TenantDetails
 }
 
 // NewTenderHandler creates a new tender handler.
 func NewTenderHandler(log *zap.Logger, svc *tenders.Service) *TenderHandler {
 	return &TenderHandler{log: log.Named("tender.handler"), svc: svc}
+}
+
+// WithTenants brands the bid sections PDF with the tenant's name and colour.
+func (h *TenderHandler) WithTenants(t TenantDetails) *TenderHandler {
+	h.tenants = t
+	return h
 }
 
 // RegisterRoutes registers tender routes. metrics must be before /{id} to avoid chi conflict.
@@ -58,6 +65,7 @@ func (h *TenderHandler) RegisterRoutes(r chi.Router, budget func(http.Handler) h
 
 			tid.With(view).Get("/sections", h.ListSections)
 			tid.With(manage).Post("/sections", h.CreateSection)
+			tid.With(view).Get("/sections/pdf", h.SectionsPDF)
 			tid.With(view).Put("/sections/{sectionID}", h.UpdateSection)
 			tid.With(manage).Delete("/sections/{sectionID}", h.DeleteSection)
 			tid.With(view).Post("/sections/{sectionID}/submit", h.SubmitSection)

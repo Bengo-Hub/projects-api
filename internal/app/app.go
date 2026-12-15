@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/nats-io/nats.go"
 	"github.com/redis/go-redis/v9"
@@ -340,7 +341,8 @@ func New(ctx context.Context) (*App, error) {
 	memberHandler := handlers.NewMemberHandler(log, memberService)
 	commentHandler := handlers.NewCommentHandler(log, commentService)
 	activityHandler := handlers.NewActivityHandler(log, activity.NewService(entClient))
-	tenderHandler := handlers.NewTenderHandler(log, tenderService)
+	tenderHandler := handlers.NewTenderHandler(log, tenderService).
+		WithTenants(handlers.NewTenantResolver(cacheClient, cfg.Auth.ServiceURL))
 	// Project money lives in treasury (budgets, booked costs); financials joins it with task
 	// progress for earned value.
 	treasuryClient := treasury.NewClient(cfg.Services.TreasuryURL, cfg.Auth.APIKey)
@@ -446,7 +448,7 @@ func New(ctx context.Context) (*App, error) {
 		CreditsPerCall: cfg.AI.CreditsPerCall,
 	}, log), aiUsage)
 	qaRoutes := router.QARoutes{
-		Tenant:  handlers.NewQAHandler(log, qaService),
+		Tenant: handlers.NewQAHandler(log, qaService),
 		Invitee: handlers.NewQAInviteeHandler(log, qaService, cfg.QA.CookieSecure).
 			WithEmailVerifier(authusers.New(cfg.Auth.ServiceURL, cfg.Auth.APIKey, cacheClient, log)),
 	}
@@ -485,9 +487,12 @@ func New(ctx context.Context) (*App, error) {
 			outboxRepo := eventslib.NewSQLOutboxRepository(runtimeSQLDB)
 			outboxPublisher = eventslib.NewPublisher(eventslib.DefaultPublisherConfig(js, outboxRepo, log))
 			log.Info("outbox publisher initialized")
-			// tenant.purge (dormancy, a deleted tenant, a declined registration): delete every row this
-			// service holds for the tenant, by the shared schema-driven purger.
-			purger := &eventslib.TenantPurger{DB: runtimeSQLDB, Log: log.Named("tenant-purge"), Service: "projects"}
+			// tenant.purge (dormancy, a deleted tenant, a declined registration): delete the tenant's
+			// signature copies, then every row this service holds for it, by the shared purger.
+			purger := &eventslib.TenantPurger{DB: runtimeSQLDB, Log: log.Named("tenant-purge"), Service: "projects",
+				BeforePurge: func(ctx context.Context, tenantID uuid.UUID) {
+					signatureSvc.PurgeTenant(ctx, runtimeSQLDB, tenantID, "project_change_requests", "tender_sections")
+				}}
 			if err := purger.Subscribe(js); err != nil {
 				log.Warn("tenant purge consumer not started", zap.Error(err))
 			}
@@ -503,10 +508,10 @@ func New(ctx context.Context) (*App, error) {
 			Attachments: handlers.NewAttachmentHandler(log, attachmentService),
 			Stream:      handlers.NewStreamHandler(log, liveHub),
 			Activity:    activityHandler, Tenders: tenderHandler, Financials: financialsHandler,
-			Time:     timeHandler,
-			Portal:   portalHandler,
-			Billing:  billingHandler,
-			Planning: planningHandler,
+			Time:       timeHandler,
+			Portal:     portalHandler,
+			Billing:    billingHandler,
+			Planning:   planningHandler,
 			Reports:    reportHandler,
 			Governance: governanceHandler,
 			AI:         aiHandler,

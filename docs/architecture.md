@@ -151,8 +151,11 @@ signature share one object. The key and version go into the record's `metadata`
 (`signature_key`, `signature_version`): `project_change_requests.metadata` already existed, and
 `tender_sections.metadata` is new (migration `20261214120000_approval_signature_metadata`).
 Rejections sign nothing, and asking for changes on a section clears a signature an earlier
-approval left. When the approver has no saved signature, or auth-api is down, the approval goes
-ahead unsigned. Without remote object storage (local development) only the version is recorded.
+approval left. When the approver has no saved signature, the approval goes ahead and records that
+(`signature_unsigned`), so one they save later never appears on it. When auth-api does not answer
+within 5 seconds it goes ahead with nothing recorded, and the PDF prints their current signature.
+Without remote object storage (local development) only the version is recorded, and the PDF prints
+the current signature while it is still that version.
 The rows answer `decided_by_signed` and `reviewed_by_signed` so the UI can show it.
 
 ### On documents
@@ -161,8 +164,15 @@ The rows answer `decided_by_signed` and `reviewed_by_signed` so the UI can show 
 module with a sign-off block. An approved request prints the fixed copy above the "Approved by"
 line. An approval made before copies existed prints the user's current signature. A copy that
 cannot be read, or an image the renderer cannot decode, leaves the line blank and never fails the
-PDF. Tender sections have no PDF of their own yet, so their copies wait for the first document
-that prints a section sign-off.
+PDF. `GET /tenders/{id}/sections/pdf` prints the bid sections the same way: one sign-off line per
+reviewer and signature, naming the sections it covers. A section that went back for changes or is
+in review again signs nothing.
+
+### Tenant purge
+
+A confirmed `tenant.purge` deletes the tenant's copies from object storage first, while the rows
+still name them, then the rows. Each copy gets three tries; one that still fails is logged and
+never stops the purge.
 
 ### Cache
 

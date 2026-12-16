@@ -14,6 +14,7 @@ import (
 	"github.com/bengobox/projects-service/internal/platform/signatures"
 	"github.com/bengobox/projects-service/internal/services/activity"
 	"github.com/bengobox/projects-service/internal/services/people"
+	"github.com/bengobox/projects-service/internal/services/signoff"
 	"github.com/bengobox/projects-service/internal/services/tasks"
 	"github.com/bengobox/projects-service/internal/services/txn"
 )
@@ -455,7 +456,7 @@ func (s *Service) ReviewSection(ctx context.Context, tenantID, tenderID, id uuid
 	}
 	// An approval is a sign-off: keep a fixed copy of the reviewer's saved signature. None saved
 	// (or auth-api down) approves unsigned.
-	sig := s.captureSignature(ctx, tenantID, actor, approve)
+	sig := signoff.Capture(ctx, s.sigs, tenantID, actor, approve)
 	var sec *ent.TenderSection
 	err := txn.Run(ctx, s.client, func(tx *ent.Tx) error {
 		t, err := lockTender(ctx, tx, tenantID, tenderID)

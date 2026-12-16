@@ -28,6 +28,7 @@ import (
 	"github.com/bengobox/projects-service/internal/services/activity"
 	"github.com/bengobox/projects-service/internal/services/notify"
 	"github.com/bengobox/projects-service/internal/services/people"
+	"github.com/bengobox/projects-service/internal/services/signoff"
 	"github.com/bengobox/projects-service/internal/services/txn"
 )
 
@@ -88,6 +89,7 @@ const (
 type Service struct {
 	client *ent.Client
 	log    *zap.Logger
+	sigs   signoff.Signatures // WithSignatures; nil: approvals are unsigned
 }
 
 // NewService builds the service.
@@ -994,6 +996,9 @@ func (s *Service) Decide(ctx context.Context, tenantID, projectID, id uuid.UUID,
 	if in.Decision == "reject" && comment == "" {
 		return Decision{}, ValidationError("say why you reject it")
 	}
+	// An approval is a sign-off: keep a fixed copy of the approver's saved signature. None saved
+	// (or auth-api down) approves unsigned.
+	sig := signoff.Capture(ctx, s.sigs, tenantID, actor, in.Decision == "approve")
 	var out *ent.ProjectDecision
 	err := txn.Run(ctx, s.client, func(tx *ent.Tx) error {
 		cur, err := lockDecision(ctx, tx, tenantID, projectID, id)
@@ -1012,7 +1017,10 @@ func (s *Service) Decide(ctx context.Context, tenantID, projectID, id uuid.UUID,
 			}
 		}
 		now := time.Now().UTC()
-		approvals := append(slices.Clone(cur.Approvals), govmodel.Approval{UserID: actor, Decision: in.Decision, Comment: comment, At: now})
+		approvals := append(slices.Clone(cur.Approvals), govmodel.Approval{
+			UserID: actor, Decision: in.Decision, Comment: comment, At: now,
+			SignatureVersion: sig.Version, SignatureKey: sig.Key, SignatureUnsigned: sig.Unsigned,
+		})
 		status := DecisionProposed
 		if in.Decision == "reject" {
 			status = DecisionRejected

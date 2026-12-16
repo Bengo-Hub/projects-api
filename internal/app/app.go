@@ -384,6 +384,7 @@ func New(ctx context.Context) (*App, error) {
 		log.Warn("QA_HASH_KEY and INTERNAL_SERVICE_KEY are both empty; QA invites will not survive a restart")
 	}
 	qaService := qa.NewService(entClient, qaKeys, log).
+		WithSignatures(signatureSvc).
 		WithPublisher(events.NewQAPublisher(entClient, log)).
 		WithTickets(ticketing.NewClient(cfg.Services.TicketingURL, cfg.Auth.APIKey, log)).
 		WithCatalog(catalog.New(cfg.QA.CatalogEnabled, cfg.Services.SubscriptionsURL, cfg.Auth.APIKey, log)).
@@ -435,7 +436,8 @@ func New(ctx context.Context) (*App, error) {
 	digestService := digest.NewService(entClient, log)
 	reportHandler := handlers.NewStatusReportHandler(log, reportService, portalService,
 		handlers.NewTenantResolver(cacheClient, cfg.Auth.ServiceURL), digestService)
-	governanceHandler := handlers.NewGovernanceHandler(log, governance.NewService(entClient, log))
+	governanceHandler := handlers.NewGovernanceHandler(log, governance.NewService(entClient, log).WithSignatures(signatureSvc)).
+		WithTenants(handlers.NewTenantResolver(cacheClient, cfg.Auth.ServiceURL))
 	// AI assistant (sprint 10): marketflow-ai runs every model call (it picks the model), and the
 	// tenant's prepaid AI credits in subscriptions-api pay for each answer. Answers are drafts only.
 	aiUsage := aiassist.NewEntUsage(entClient)
@@ -491,7 +493,12 @@ func New(ctx context.Context) (*App, error) {
 			// signature copies, then every row this service holds for it, by the shared purger.
 			purger := &eventslib.TenantPurger{DB: runtimeSQLDB, Log: log.Named("tenant-purge"), Service: "projects",
 				BeforePurge: func(ctx context.Context, tenantID uuid.UUID) {
-					signatureSvc.PurgeTenant(ctx, runtimeSQLDB, tenantID, "project_change_requests", "tender_sections")
+					signatureSvc.PurgeTenant(ctx, runtimeSQLDB, tenantID,
+						signatures.Column{Table: "project_change_requests", Name: "metadata"},
+						signatures.Column{Table: "tender_sections", Name: "metadata"},
+						signatures.Column{Table: "tenders", Name: "metadata"},
+						signatures.Column{Table: "qa_sessions", Name: "metadata"},
+						signatures.Column{Table: "project_decisions", Name: "approvals"})
 				}}
 			if err := purger.Subscribe(js); err != nil {
 				log.Warn("tenant purge consumer not started", zap.Error(err))

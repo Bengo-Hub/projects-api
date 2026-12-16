@@ -351,10 +351,10 @@ func TestQAFlow(t *testing.T) {
 	if err != nil || hash != closed.DocumentHash || hex.EncodeToString(sum[:]) != closed.DocumentHash {
 		t.Fatalf("report after close does not match its stored hash: %v", err)
 	}
-	if _, err := svc.DecideSession(ctx, tenant, sess.ID, true, ""); !errors.Is(err, ErrConflict) {
+	if _, err := svc.DecideSession(ctx, tenant, owner.UserID, sess.ID, true, ""); !errors.Is(err, ErrConflict) {
 		t.Fatalf("accepted against the pass rule: %v", err)
 	}
-	rejected, err := svc.DecideSession(ctx, tenant, sess.ID, false, "S2 failure open")
+	rejected, err := svc.DecideSession(ctx, tenant, owner.UserID, sess.ID, false, "S2 failure open")
 	if err != nil || rejected.Status != qamodel.SessionRejected || pub.count(EventSessionRejected) != 1 {
 		t.Fatalf("reject: %+v %v", rejected, err)
 	}

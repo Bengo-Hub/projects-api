@@ -19,19 +19,23 @@ const purgeAttempts = 3
 // so tests can shorten it.
 var purgeBackoff = 500 * time.Millisecond
 
+// Column is a jsonb column that holds approvals, in a table with a tenant_id. Both names are
+// constants from the caller, never user input.
+type Column struct{ Table, Name string }
+
 // PurgeTenant deletes the tenant's signature copies from object storage. Run it on a confirmed
-// tenant purge, before the rows go: the copies' keys are read from the metadata column of tables
-// (each with a tenant_id). A copy that cannot be deleted is logged and left, and never stops the
+// tenant purge, before the rows go: the copies' keys are read from the jsonb columns that hold
+// approvals. A copy that cannot be deleted is logged and left, and never stops the
 // purge.
-func (s *Service) PurgeTenant(ctx context.Context, db *sql.DB, tenantID uuid.UUID, tables ...string) {
+func (s *Service) PurgeTenant(ctx context.Context, db *sql.DB, tenantID uuid.UUID, columns ...Column) {
 	if s == nil || s.store == nil || db == nil || tenantID == uuid.Nil {
 		return
 	}
 	keys := map[string]bool{}
-	for _, table := range tables {
-		if err := collectKeys(ctx, db, table, tenantID, keys); err != nil {
+	for _, col := range columns {
+		if err := collectKeys(ctx, db, col, tenantID, keys); err != nil {
 			s.log.Warn("tenant purge: signature copies not listed",
-				zap.String("tenant_id", tenantID.String()), zap.String("table", table), zap.Error(err))
+				zap.String("tenant_id", tenantID.String()), zap.String("table", col.Table), zap.Error(err))
 		}
 	}
 	if n := s.deleteCopies(ctx, tenantID, keys); n > 0 {
@@ -39,12 +43,12 @@ func (s *Service) PurgeTenant(ctx context.Context, db *sql.DB, tenantID uuid.UUI
 	}
 }
 
-// collectKeys adds the signature keys found in one table. table is a constant from the caller,
-// never user input.
-func collectKeys(ctx context.Context, db *sql.DB, table string, tenantID uuid.UUID, keys map[string]bool) error {
+// collectKeys adds the signature keys found in one column, at any depth: an approval can sit in the
+// record's metadata itself or inside a nested decision, its history or a list of approvers.
+func collectKeys(ctx context.Context, db *sql.DB, col Column, tenantID uuid.UUID, keys map[string]bool) error {
 	rows, err := db.QueryContext(ctx, fmt.Sprintf(
-		`SELECT DISTINCT metadata->>'%s' FROM %s WHERE tenant_id = $1 AND metadata->>'%s' <> ''`,
-		MetaKey, table, MetaKey), tenantID)
+		`SELECT DISTINCT k #>> '{}' FROM %s, jsonb_path_query(%s, 'strict $.**.%s ? (@ <> "")', '{}', true) k WHERE tenant_id = $1`,
+		col.Table, col.Name, MetaKey), tenantID)
 	if err != nil {
 		return err
 	}

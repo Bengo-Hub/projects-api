@@ -168,10 +168,24 @@ PDF. `GET /tenders/{id}/sections/pdf` prints the bid sections the same way: one 
 reviewer and signature, naming the sections it covers. A section that went back for changes or is
 in review again signs nothing.
 
+Three more decisions are signed and printed since 2026-12-16:
+
+| Decision | Where the copy is recorded | PDF |
+|---|---|---|
+| Logged project decision, per approver | `project_decisions.approvals[]` | `GET /projects/{id}/decisions/{did}/pdf` |
+| Tender go/no-go, both answers | `tenders.metadata.go_decision` | `GET /tenders/{id}/decision/pdf` |
+| QA acceptance (a rejection is not signed) | `qa_sessions.metadata.decision` | `GET /qa/sessions/{id}/decision.pdf` |
+
+The QA acceptance report is frozen at close and its SHA-256 is stored, so I print the decision on
+its own page that quotes that hash and leave the report unchanged. `internal/services/signoff` holds
+what all of these share: taking the signature, rendering the PDF and turning rich text into
+paragraphs.
+
 ### Tenant purge
 
 A confirmed `tenant.purge` deletes the tenant's copies from object storage first, while the rows
-still name them, then the rows. Each copy gets three tries; one that still fails is logged and
+still name them, then the rows. The keys are read from every jsonb column that holds approvals, at
+any depth, so a new signed record only needs its column added to the list in `internal/app`. Each copy gets three tries; one that still fails is logged and
 never stops the purge.
 
 ### Cache

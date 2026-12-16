@@ -2,20 +2,18 @@ package tenders
 
 import (
 	"context"
-	"crypto/sha256"
-	"encoding/hex"
 	"fmt"
 	"strconv"
 	"strings"
 	"time"
 
-	"github.com/Bengo-Hub/httpware/richtext"
 	"github.com/Bengo-Hub/reports"
 	"github.com/google/uuid"
 
 	"github.com/bengobox/projects-service/internal/ent"
 	"github.com/bengobox/projects-service/internal/platform/signatures"
 	"github.com/bengobox/projects-service/internal/services/people"
+	"github.com/bengobox/projects-service/internal/services/signoff"
 )
 
 // SectionsDoc is what the bid sections PDF shows.
@@ -77,10 +75,7 @@ func (s *Service) SectionsDocument(ctx context.Context, tenantID, tenderID uuid.
 		k := signer{user: *sec.ReviewedBy, sig: signatures.FromMetadata(sec.Metadata)}
 		n, ok := at[k]
 		if !ok {
-			so := SectionSignOff{Reviewer: doc.ReviewedBy[k.user]}
-			if s.sigs != nil {
-				so.Signature = s.sigs.ForRecord(ctx, tenantID, k.user, k.sig)
-			}
+			so := SectionSignOff{Reviewer: doc.ReviewedBy[k.user], Signature: signoff.Image(ctx, s.sigs, tenantID, k.user, k.sig)}
 			n = len(doc.SignOffs)
 			at[k] = n
 			doc.SignOffs = append(doc.SignOffs, so)
@@ -97,12 +92,7 @@ func (s *Service) SectionsDocument(ctx context.Context, tenantID, tenderID uuid.
 // RenderSectionsPDF renders the bid sections as an A4 PDF through the shared reports module and
 // returns it with its SHA-256.
 func RenderSectionsPDF(d SectionsDoc, tenantName, primaryColor string) ([]byte, string, error) {
-	pdf, _, err := reports.Generate(BuildSectionsPDF(d, tenantName, primaryColor), reports.FormatPDF)
-	if err != nil {
-		return nil, "", fmt.Errorf("render tender sections: %w", err)
-	}
-	sum := sha256.Sum256(pdf)
-	return pdf, hex.EncodeToString(sum[:]), nil
+	return signoff.Render(BuildSectionsPDF(d, tenantName, primaryColor), "tender sections")
 }
 
 // BuildSectionsPDF maps the bid sections to the shared report model: the tender, each section
@@ -126,7 +116,7 @@ func BuildSectionsPDF(d SectionsDoc, tenantName, primaryColor string) *reports.R
 		return r
 	}
 	for i, sec := range d.Sections {
-		pairs := []reports.KV{{Label: "Status", Value: statusLabel(sec.Status), Bold: true}}
+		pairs := []reports.KV{{Label: "Status", Value: signoff.Label(sec.Status), Bold: true}}
 		add := func(label, value string) {
 			if value != "" {
 				pairs = append(pairs, reports.KV{Label: label, Value: value})
@@ -141,14 +131,14 @@ func BuildSectionsPDF(d SectionsDoc, tenantName, primaryColor string) *reports.R
 			if sec.ReviewedAt != nil {
 				add("Reviewed on", reports.Date(*sec.ReviewedAt))
 			}
-			add("Review comment", strings.Join(plainParagraphs(sec.ReviewComment), " "))
+			add("Review comment", strings.Join(signoff.Paragraphs(sec.ReviewComment), " "))
 		} else {
 			add("Reviewer", sec.ReviewerName)
 		}
 		r.Sections = append(r.Sections, reports.Section{
 			Kind: reports.SectionKeyValue, Title: fmt.Sprintf("%d. %s", i+1, sec.Title), Pairs: pairs,
 		})
-		if paras := plainParagraphs(sec.Description); len(paras) > 0 {
+		if paras := signoff.Paragraphs(sec.Description); len(paras) > 0 {
 			r.Sections = append(r.Sections, reports.Section{Kind: reports.SectionProse, Paragraphs: paras})
 		}
 	}
@@ -170,15 +160,6 @@ func BuildSectionsPDF(d SectionsDoc, tenantName, primaryColor string) *reports.R
 	return r
 }
 
-// statusLabel turns a status code into words ("changes_requested" to "Changes requested").
-func statusLabel(status string) string {
-	s := strings.ReplaceAll(status, "_", " ")
-	if s == "" {
-		return s
-	}
-	return strings.ToUpper(s[:1]) + s[1:]
-}
-
 // sectionNumbers is "section 2" or "sections 1 to 3, 5".
 func sectionNumbers(nums []int) string {
 	var parts []string
@@ -198,18 +179,4 @@ func sectionNumbers(nums []int) string {
 		return "section " + parts[0]
 	}
 	return "sections " + strings.Join(parts, ", ")
-}
-
-// plainParagraphs turns stored text (plain or sanitised rich text) into plain paragraphs.
-func plainParagraphs(s string) []string {
-	if richtext.IsHTML(s) {
-		s = richtext.PlainText(s)
-	}
-	out := []string{}
-	for _, p := range strings.Split(s, "\n") {
-		if p = strings.TrimSpace(p); p != "" {
-			out = append(out, p)
-		}
-	}
-	return out
 }

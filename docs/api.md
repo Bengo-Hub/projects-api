@@ -314,7 +314,8 @@ reads the active ones.
 | GET | `/sessions/{sessionID}/outcome` | view | The pass rule over current results (frozen after close) |
 | POST | `/sessions/{sessionID}/open` | manage | draft to open |
 | POST | `/sessions/{sessionID}/close` | manage | open to closed; freezes the outcome and stores the report hash |
-| POST | `/sessions/{sessionID}/decision` | manage | `{decision: accepted or rejected, reason}`; acceptance needs the pass rule met |
+| POST | `/sessions/{sessionID}/decision` | manage | `{decision: accepted or rejected, reason}`; acceptance needs the pass rule met and keeps the decider's saved signature. Stored in `metadata.decision` with `decided_by` |
+| GET | `/sessions/{sessionID}/decision.pdf` | view | The decision as its own page: who decided, when, why, the SHA-256 of the acceptance report it is about, and the signature on an acceptance. 409 until the session is accepted or rejected. The report itself is frozen at close, so it never changes |
 | GET | `/sessions/{sessionID}/invites` | view | Masked hints only, never addresses |
 | POST | `/sessions/{sessionID}/invites` | manage | `{invites: [{email, name, role}]}`, role tester, signer or observer |
 | DELETE | `/sessions/{sessionID}/invites/{inviteID}` | manage | Ends that invitee's access at once |
@@ -881,6 +882,7 @@ be moved by hand to draft, evaluating or cancelled. `GET
 | POST | `/tenders/{id}/status` | change | `{status, note}`. Event `tender.status_changed` |
 | GET | `/tenders/{id}/evaluation-summary` | view | `{count, average_score, min_score, max_score, evaluators: [{evaluator_id, name, score, evaluated_at}], default_criteria, criteria_note, default_threshold}` in one aggregate |
 | POST | `/tenders/{id}/decision` | manage | Go/no-go, below |
+| GET | `/tenders/{id}/decision/pdf` | view | The current go/no-go decision as a PDF: score, criteria, reason and the decider's signature. 409 `tender_not_decided` before the first decision |
 | GET, POST | `/tenders/{id}/sections` | view, manage | Sections, below. The list answers `{data, summary: {total, by_status, ready}}` |
 | GET | `/tenders/{id}/sections/pdf` | view | The bid sections as a PDF: each section with its review, then the reviewers' sign-off with the signature each approved with |
 | PUT, DELETE | `/tenders/{id}/sections/{sectionID}` | view (the service checks the assignee), manage | |
@@ -1146,8 +1148,9 @@ transaction. Clients, people who left a project and deactivated people get none.
 | GET | `/projects/{id}/decisions` | `governance.view` | Paged, `?status`, newest number first. `{id, number, title, context, decision, rationale, impact, status, proposed_by, approver_ids, approvals: [{user_id, decision, comment, at}], decided_at, superseded_by, people: {user_id: name}, ...}` |
 | POST | `/projects/{id}/decisions` | `governance.manage` | `{title, context?, decision?, rationale? (rich text), impact? (scope, schedule, cost, quality, other), approver_ids[]?}`. Numbered per project. With approvers it starts `proposed`; without, it is recorded `approved` |
 | GET | `/projects/{id}/decisions/{did}` | `governance.view` | One entry |
+| GET | `/projects/{id}/decisions/{did}/pdf` | `governance.view` | The decision, why it was taken, each approver's answer and a signature line per approver who has not rejected it, as a PDF |
 | PUT | `/projects/{id}/decisions/{did}` | `governance.manage` | Proposed only (409 `decision_closed`). Changing the approvers clears the verdicts so far |
-| POST | `/projects/{id}/decisions/{did}/decide` | `governance.view` and named as approver (403 `not_approver`) | `{decision: approve\|reject, comment}` (a rejection needs a comment). The first rejection rejects; the last approval approves. 409 `already_answered` |
+| POST | `/projects/{id}/decisions/{did}/decide` | `governance.view` and named as approver (403 `not_approver`) | `{decision: approve\|reject, comment}` (a rejection needs a comment). The first rejection rejects; the last approval approves. 409 `already_answered`. An approval keeps the approver's saved signature on their entry in `approvals` (`signature_version`, `signature_key`) |
 | POST | `/projects/{id}/decisions/{did}/supersede` | `governance.manage` | Approved only. `{superseded_by?}` (another decision of the project) |
 | DELETE | `/projects/{id}/decisions/{did}` | `governance.manage` | Proposed only |
 

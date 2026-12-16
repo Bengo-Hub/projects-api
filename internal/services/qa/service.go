@@ -17,6 +17,7 @@ import (
 	"github.com/bengobox/projects-service/internal/ent"
 	"github.com/bengobox/projects-service/internal/platform/catalog"
 	"github.com/bengobox/projects-service/internal/platform/ticketing"
+	"github.com/bengobox/projects-service/internal/services/signoff"
 )
 
 var (
@@ -91,6 +92,7 @@ type Service struct {
 	otp       OTPValidator
 	sealer    Sealer
 	directory Directory
+	sigs      signoff.Signatures // WithSignatures; nil: acceptances are unsigned
 	accessTTL time.Duration
 	uiBaseURL string
 	now       func() time.Time

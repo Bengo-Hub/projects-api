@@ -15,6 +15,7 @@ import (
 	enttendereval "github.com/bengobox/projects-service/internal/ent/tenderevaluation"
 	"github.com/bengobox/projects-service/internal/services/activity"
 	"github.com/bengobox/projects-service/internal/services/people"
+	"github.com/bengobox/projects-service/internal/services/signoff"
 	"github.com/bengobox/projects-service/internal/services/txn"
 )
 
@@ -177,6 +178,8 @@ func (s *Service) Decide(ctx context.Context, tenantID, tenderID uuid.UUID, in D
 	if err != nil {
 		return nil, err
 	}
+	// Go and no-go are both signed: either way the decider stands behind it.
+	sig := signoff.Capture(ctx, s.sigs, tenantID, decider, true)
 	var out *ent.Tender
 	err = txn.Run(ctx, s.client, func(tx *ent.Tx) error {
 		t, err := lockTender(ctx, tx, tenantID, tenderID)
@@ -204,12 +207,12 @@ func (s *Service) Decide(ctx context.Context, tenantID, tenderID uuid.UUID, in D
 			criteria[i] = m
 		}
 		now := time.Now().UTC()
-		meta[MetaGoDecision] = map[string]any{
+		meta[MetaGoDecision] = sig.Metadata(map[string]any{
 			"criteria": criteria, "weighted_score": scored.WeightedScore, "threshold": scored.Threshold,
 			"recommendation": scored.Recommendation, "decision": in.Decision, "comment": comment,
 			"decided_by": decider.String(), "decided_at": now.Format(time.RFC3339),
 			"evaluations": map[string]any{"count": summary.Count, "average_score": summary.AverageScore},
-		}
+		})
 		status := StatusPreparing
 		if in.Decision == DecisionNoGo {
 			status = StatusNoGo

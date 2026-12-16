@@ -57,6 +57,7 @@ func (h *QAHandler) RegisterRoutes(r chi.Router) {
 		q.With(view).Get("/sessions/{sessionID}/defects", h.ListDefects)
 		q.With(manage).Post("/sessions/{sessionID}/defects", h.RaiseDefect)
 		q.With(view).Get("/sessions/{sessionID}/report.pdf", h.Report)
+		q.With(view).Get("/sessions/{sessionID}/decision.pdf", h.DecisionPDF)
 	})
 }
 
@@ -319,7 +320,7 @@ func (h *QAHandler) Decide(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	h.sessionAction(w, r, func(a qa.Actor, id uuid.UUID) (any, error) {
-		return h.svc.DecideSession(r.Context(), a.TenantID, id, in.Decision == "accepted", in.Reason)
+		return h.svc.DecideSession(r.Context(), a.TenantID, a.UserID, id, in.Decision == "accepted", in.Reason)
 	})
 }
 
@@ -434,6 +435,24 @@ func (h *QAHandler) Report(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writePDF(w, pdf, hash, "acceptance-"+id.String()+".pdf")
+}
+
+// DecisionPDF renders the acceptance or rejection of a closed session, with the decider's signature.
+func (h *QAHandler) DecisionPDF(w http.ResponseWriter, r *http.Request) {
+	a, ok := qaActor(w, r)
+	if !ok {
+		return
+	}
+	id, ok := uuidParam(w, r, "sessionID")
+	if !ok {
+		return
+	}
+	pdf, hash, err := h.svc.DecisionPDF(r.Context(), a.TenantID, id)
+	if err != nil {
+		qaError(w, err)
+		return
+	}
+	writePDF(w, pdf, hash, "acceptance-decision-"+id.String()+".pdf")
 }
 
 // writePDF sends a report inline (the shared PdfPreview shows it) with its SHA-256.

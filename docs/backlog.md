@@ -22,10 +22,8 @@ Done: an approved change request or tender section keeps a fixed private copy of
 auth-api signature (key and version in the record's metadata), and the new change request PDF
 prints it on the "Approved by" line. Since 2026-12-15 the bid sections PDF prints the reviewers'
 signatures, and a tenant purge deletes the copies before the rows. See "Approver signatures" in `docs/architecture.md`.
-
-Open:
-- The tender go/no-go decision, governance decisions and the QA acceptance sign-off do not keep a
-  signature yet. I add them when each gets a printed document. Source: 2026-12-14 signatures work.
+Since 2026-12-16 the tender go/no-go, logged project decisions and QA acceptance are signed too, each
+with its own PDF.
 
 ## Access management, sprint 17 (built 2026-11-17)
 

@@ -66,6 +66,7 @@ func (h *TenderHandler) RegisterRoutes(r chi.Router, budget func(http.Handler) h
 			tid.With(view).Get("/sections", h.ListSections)
 			tid.With(manage).Post("/sections", h.CreateSection)
 			tid.With(view).Get("/sections/pdf", h.SectionsPDF)
+			tid.With(view).Get("/decision/pdf", h.DecisionPDF)
 			tid.With(view).Put("/sections/{sectionID}", h.UpdateSection)
 			tid.With(manage).Delete("/sections/{sectionID}", h.DeleteSection)
 			tid.With(view).Post("/sections/{sectionID}/submit", h.SubmitSection)

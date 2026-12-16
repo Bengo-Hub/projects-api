@@ -28,6 +28,7 @@ import (
 	"github.com/bengobox/projects-service/internal/services/activity"
 	"github.com/bengobox/projects-service/internal/services/people"
 	"github.com/bengobox/projects-service/internal/services/sequence"
+	"github.com/bengobox/projects-service/internal/services/signoff"
 	"github.com/bengobox/projects-service/internal/services/tasks"
 	"github.com/bengobox/projects-service/internal/services/txn"
 )
@@ -43,9 +44,9 @@ type Service struct {
 	limits    Limits
 	templates TemplateSource
 	treasury  *treasury.Client
-	// sigs keeps the reviewer's saved signature on an approved section (WithSignatures; nil:
-	// sections are approved unsigned).
-	sigs SignatureCapturer
+	// sigs keeps the signer's saved signature on an approved section and a go/no-go decision
+	// (WithSignatures; nil: both go ahead unsigned).
+	sigs signoff.Signatures
 }
 
 // tenderOf selects one tender of the tenant.

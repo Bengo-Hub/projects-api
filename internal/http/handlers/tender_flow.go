@@ -6,6 +6,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/bengobox/projects-service/internal/modules/rbac"
+	"github.com/bengobox/projects-service/internal/services/signoff"
 	"github.com/bengobox/projects-service/internal/services/tenders"
 )
 
@@ -182,6 +183,26 @@ func (h *TenderHandler) SectionsPDF(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writePDF(w, pdf, hash, "bid-sections-"+tenderID.String()+".pdf")
+}
+
+// DecisionPDF renders the go/no-go decision with its scoring and the decider's signature.
+func (h *TenderHandler) DecisionPDF(w http.ResponseWriter, r *http.Request) {
+	tenantID, tenderID, ok := tenderParams(w, r)
+	if !ok {
+		return
+	}
+	doc, err := h.svc.DecisionDocument(r.Context(), tenantID, tenderID)
+	if err != nil {
+		h.writeErr(w, err, "tender not found", "load go/no-go decision failed")
+		return
+	}
+	name, color := pdfBranding(r, h.tenants, h.log)
+	pdf, hash, err := signoff.Render(tenders.BuildDecisionPDF(doc, name, color), "go/no-go decision")
+	if err != nil {
+		serverError(w, h.log, "render go/no-go decision failed", err)
+		return
+	}
+	writePDF(w, pdf, hash, "go-no-go-"+tenderID.String()+".pdf")
 }
 
 // CreateSection adds a section.

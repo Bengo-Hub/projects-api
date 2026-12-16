@@ -26,6 +26,7 @@ import (
 	"github.com/bengobox/projects-service/internal/services/activity"
 	"github.com/bengobox/projects-service/internal/services/notify"
 	"github.com/bengobox/projects-service/internal/services/people"
+	"github.com/bengobox/projects-service/internal/services/signoff"
 	"github.com/bengobox/projects-service/internal/services/tasks"
 	"github.com/bengobox/projects-service/internal/services/txn"
 )
@@ -472,7 +473,7 @@ func (s *Service) Decide(ctx context.Context, tenantID, projectID, id uuid.UUID,
 	// An approval is a sign-off: keep a fixed copy of the approver's saved signature. None saved
 	// (or auth-api down) approves unsigned and the PDF prints a blank line. Captured before the
 	// transaction opens, so auth-api latency never holds the row lock.
-	sig := s.captureSignature(ctx, tenantID, decider, approve)
+	sig := signoff.Capture(ctx, s.sigs, tenantID, decider, approve)
 	var r *ent.ProjectChangeRequest
 	var moved []*ent.Task
 	push := false

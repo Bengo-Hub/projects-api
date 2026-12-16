@@ -20,6 +20,7 @@ import (
 	"github.com/bengobox/projects-service/internal/platform/erp"
 	"github.com/bengobox/projects-service/internal/platform/treasury"
 	"github.com/bengobox/projects-service/internal/services/activity"
+	"github.com/bengobox/projects-service/internal/services/signoff"
 	"github.com/bengobox/projects-service/internal/services/tasks"
 )
 
@@ -59,7 +60,7 @@ type Service struct {
 	capacities *sharedcache.Local[string, erp.Capacity]
 	// sigs keeps the approver's saved signature on an approved change request and prints it on
 	// the change request PDF (WithSignatures; nil: approvals are unsigned, lines blank).
-	sigs Signatures
+	sigs signoff.Signatures
 }
 
 // NewService builds the service. tasksSvc sends the live hints for tasks a change request moves;

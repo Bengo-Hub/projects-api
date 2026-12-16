@@ -16,6 +16,7 @@ import (
 	"github.com/bengobox/projects-service/internal/ent/project"
 	"github.com/bengobox/projects-service/internal/ent/qasession"
 	"github.com/bengobox/projects-service/internal/qamodel"
+	"github.com/bengobox/projects-service/internal/services/signoff"
 )
 
 // SessionInput creates a session from a template. PassRule, when sent, may only tighten the
@@ -296,9 +297,9 @@ func (s *Service) CloseSession(ctx context.Context, tenantID, id uuid.UUID) (*en
 }
 
 // DecideSession records the decision on a closed session. Acceptance is refused while the pass
-// rule fails; rejection is always possible. (Once stored signatures land, acceptance follows the
+// rule fails; rejection is always possible. An acceptance keeps the decider's saved signature. (Once stored signatures land, acceptance follows the
 // last signature instead.)
-func (s *Service) DecideSession(ctx context.Context, tenantID, id uuid.UUID, accept bool, reason string) (*ent.QASession, error) {
+func (s *Service) DecideSession(ctx context.Context, tenantID, decider, id uuid.UUID, accept bool, reason string) (*ent.QASession, error) {
 	sess, err := s.GetSession(ctx, tenantID, id)
 	if err != nil {
 		return nil, err
@@ -322,7 +323,10 @@ func (s *Service) DecideSession(ctx context.Context, tenantID, id uuid.UUID, acc
 	if meta == nil {
 		meta = map[string]any{}
 	}
-	meta["decision"] = map[string]any{"status": to, "reason": reason, "at": s.now().UTC().Format(time.RFC3339)}
+	sig := signoff.Capture(ctx, s.sigs, tenantID, decider, accept)
+	meta["decision"] = sig.Metadata(map[string]any{
+		"status": to, "reason": reason, "at": s.now().UTC().Format(time.RFC3339), "decided_by": decider.String(),
+	})
 	if err := s.transition(ctx, tenantID, id, qamodel.SessionClosed, to, func(u *ent.QASessionUpdate) *ent.QASessionUpdate {
 		return u.SetMetadata(meta)
 	}); err != nil {
